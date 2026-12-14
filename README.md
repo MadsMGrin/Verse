@@ -41,6 +41,8 @@ Found a script broken by a new Fortnite update, or want a new system added? **[O
 | [ConvertingMaybeAgent.verse](Good%20To%20Know%20Scripts/ConvertingMaybeAgent.verse) | Shows how to unwrap `?agent` into `agent` safely | `elimination_manager_device`, `item_granter_device` |
 | [rng.verse](Good%20To%20Know%20Scripts/rng.verse) | Weighted loot/rarity roller with Luck scaling and per-player Pity counter | Pure Verse (`button_device` for test example) |
 | [number_formatter.verse](Good%20To%20Know%20Scripts/number_formatter.verse) | Formats numbers into `1.3K`, `4.5M`, ... up to `Vg` (`10^63`) or with commas (`1,250`) | Pure Verse (no devices needed) |
+| [cooldown_manager.verse](Good%20To%20Know%20Scripts/cooldown_manager.verse) | Zero-loop per-player cooldown manager (`TryUse`, `IsOnCooldown`, `GetRemainingSeconds`) | Pure Verse (`button_device` for test example) |
+| [match_state_machine.verse](Good%20To%20Know%20Scripts/match_state_machine.verse) | Enum-driven round loop (`WaitingForPlayers → Warmup → Playing → PostRound`) with early-end support | Pure Verse (optional `teleporter_device`) |
 
 ### Object Manipulation Scripts
 | Script | What it does | Requirements |
@@ -50,6 +52,7 @@ Found a script broken by a new Fortnite update, or want a new system added? **[O
 | [pet_follow_scene_graph.verse](Object%20Manipulation%20Scripts/pet_follow_scene_graph.verse) | Runtime-spawned hovering pet follow using **Scene Graph** entities | Scene Graph, `button_device` |
 | [hauling_controller.verse](Object%20Manipulation%20Scripts/hauling_controller.verse) | Pick up, carry, deliver, and respawn **Creative Props** | `creative_prop`, `button_device`, `mutator_zone_device` |
 | [hauling_controller_scene_graph.verse](Object%20Manipulation%20Scripts/hauling_controller_scene_graph.verse) | Pick up, carry, deliver, and respawn **Scene Graph** entities | Scene Graph, `button_device`, `mutator_zone_device` |
+| [area_unlock_gate.verse](Object%20Manipulation%20Scripts/area_unlock_gate.verse) | Per-player pay-to-unlock barrier gate with persistent save across sessions | Verse Persistence, `barrier_device`, `conditional_button_device` |
 | [random_system.verse](Object%20Manipulation%20Scripts/random_system.verse) | Picks and plays 1 of 5 random cinematic events + timers | `conditional_button_device`, `cinematic_sequence_device`, `timer_device` |
 | [random_teleporter.verse](Object%20Manipulation%20Scripts/random_teleporter.verse) | Teleports a player to a random teleporter from an array | `mutator_zone_device`, `teleporter_device` |
 | [CrateSystem/](Object%20Manipulation%20Scripts/CrateSystem/README.md) | Modular crate reward system with waypoints (`GameManager`, `CrateController`, `CrateService`) | `button_device`, `beacon_device`, `item_granter_device` |
@@ -62,6 +65,7 @@ Found a script broken by a new Fortnite update, or want a new system added? **[O
 | [econ.verse](Player%20Manipulation%20Scripts/econ.verse) | Economy math toolkit: upgrade cost curves, bulk costs, payouts, stacked multipliers, UTC day helpers | Pure Verse |
 | [daily.verse](Player%20Manipulation%20Scripts/daily.verse) | Persistent 3-a-day auto-rotating UTC daily challenges with progress & auto-claim | Verse Persistence (`button_device` for test example) |
 | [daily_gift.verse](Player%20Manipulation%20Scripts/daily_gift.verse) | Persistent daily gift NPC with up to 7-day consecutive login streak rewards | Verse Persistence, `character_device` |
+| [afk_income_zone.verse](Player%20Manipulation%20Scripts/afk_income_zone.verse) | Passive income while standing in an AFK zone with multiplier & optional Item Granter | `mutator_zone_device`, optional `item_granter_device` |
 | [Persistence/](Player%20Manipulation%20Scripts/Persistence/) | Layered persistent player stats architecture (Repository / Service / Stats / DebugUtil) | Verse Persistence, `button_device` |
 
 ### UI Scripts
