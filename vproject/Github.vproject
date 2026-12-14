@@ -1,0 +1,120 @@
+{
+    "packages": [
+        {
+            "desc": {
+                "name": "964e5ca7-98f8-4f81-a7c5-e9ded88340b4",
+                "publicName": "",
+                "dirPath": "C:/Users/2xxxm/Documents/Fortnite Projects/Github/Content",
+                "settings": {
+                    "versePath": "/grin@fortnite.com/Github",
+                    "verseScope": "PublicUser",
+                    "role": "Source",
+                    "verseVersion": 1,
+                    "dependencyPackages": [
+                        "964e5ca7-98f8-4f81-a7c5-e9ded88340b4/Assets",
+                        "Verse",
+                        "UnrealEngine",
+                        "Fortnite"
+                    ],
+                    "allowExperimental": false,
+                    "enableAssetRedirectorReflection": false,
+                    "defaultAssetAccessSpecifier": "Private",
+                    "additionalScopedAccessPaths": [],
+                    "enableVNI": true
+                }
+            },
+            "readOnly": false
+        },
+        {
+            "desc": {
+                "name": "964e5ca7-98f8-4f81-a7c5-e9ded88340b4/Assets",
+                "publicName": "",
+                "dirPath": "C:/Users/2xxxm/AppData/Local/UnrealEditorFortnite/Saved/VerseProject/Github/Digests/964e5ca7-98f8-4f81-a7c5-e9ded88340b4-Assets",
+                "settings": {
+                    "versePath": "/grin@fortnite.com/Github",
+                    "verseScope": "InternalUser",
+                    "role": "External",
+                    "verseVersion": 1,
+                    "treatModulesAsImplicit": true,
+                    "dependencyPackages": [
+                        "Verse",
+                        "UnrealEngine",
+                        "Fortnite"
+                    ],
+                    "allowExperimental": false,
+                    "enableAssetRedirectorReflection": false,
+                    "defaultAssetAccessSpecifier": "Private",
+                    "additionalScopedAccessPaths": [],
+                    "enableVNI": true
+                }
+            },
+            "readOnly": true
+        },
+        {
+            "desc": {
+                "name": "Verse",
+                "publicName": "",
+                "dirPath": "C:/Users/2xxxm/AppData/Local/UnrealEditorFortnite/Saved/VerseProject/Github/Digests/BuiltIn/Verse",
+                "settings": {
+                    "versePath": "/Verse.org",
+                    "verseScope": "PublicAPI",
+                    "role": "External",
+                    "dependencyPackages": [],
+                    "vniDestDir": "Verse",
+                    "allowExperimental": false,
+                    "enableAssetRedirectorReflection": false,
+                    "defaultAssetAccessSpecifier": "Private",
+                    "additionalScopedAccessPaths": [],
+                    "enableVNI": true
+                }
+            },
+            "readOnly": true
+        },
+        {
+            "desc": {
+                "name": "UnrealEngine",
+                "publicName": "",
+                "dirPath": "C:/Users/2xxxm/AppData/Local/UnrealEditorFortnite/Saved/VerseProject/Github/Digests/BuiltIn/UnrealEngine",
+                "settings": {
+                    "versePath": "/UnrealEngine.com",
+                    "verseScope": "PublicAPI",
+                    "role": "External",
+                    "dependencyPackages": [
+                        "Verse"
+                    ],
+                    "vniDestDir": "UnrealEngine",
+                    "allowExperimental": false,
+                    "enableAssetRedirectorReflection": false,
+                    "defaultAssetAccessSpecifier": "Private",
+                    "additionalScopedAccessPaths": [],
+                    "enableVNI": true
+                }
+            },
+            "readOnly": true
+        },
+        {
+            "desc": {
+                "name": "Fortnite",
+                "publicName": "",
+                "dirPath": "C:/Users/2xxxm/AppData/Local/UnrealEditorFortnite/Saved/VerseProject/Github/Digests/BuiltIn/Fortnite",
+                "settings": {
+                    "versePath": "/Fortnite.com",
+                    "verseScope": "PublicAPI",
+                    "role": "External",
+                    "dependencyPackages": [
+                        "UnrealEngine",
+                        "Verse"
+                    ],
+                    "vniDestDir": "Fortnite",
+                    "allowExperimental": false,
+                    "enableAssetRedirectorReflection": false,
+                    "defaultAssetAccessSpecifier": "Private",
+                    "additionalScopedAccessPaths": [],
+                    "enableVNI": true
+                }
+            },
+            "readOnly": true
+        }
+    ],
+    "maxNumPersistentVars": 6
+}

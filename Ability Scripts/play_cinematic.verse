@@ -39,5 +39,5 @@ play_cinematic := class(creative_device):
             FlashbangActivated(Agent)
 
     FlashbangActivated(Agent:agent)<suspends>:void=
-    #Could be paired very good with the get_closest_player
-    Flashbang.Play(Agent)
+        #Could be paired very good with the get_closest_player
+        Flashbang.Play(Agent)

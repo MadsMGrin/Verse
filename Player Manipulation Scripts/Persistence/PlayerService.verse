@@ -37,13 +37,13 @@ PlayerService := class<concrete>():
             if(Stat.Id() = StatType.Example.Id() and Player.IsActive[]):
                 ExampleStat := PlayerStatsTable.Example
                 set PlayerStatsMap[Player] = player_stats_table:
-                    MakePlayerStatsTable<constructor>(PlayerStatsTable)
                     Example := PlayerStatsTable.Example + Score
+                    MakePlayerStatsTable<constructor>(PlayerStatsTable)
             else if(Stat.Id() = StatType.Money.Id() and Player.IsActive[]):
                 MoneyStat := PlayerStatsTable.Money
                 set PlayerStatsMap[Player] = player_stats_table:
-                    MakePlayerStatsTable<constructor>(PlayerStatsTable)
                     Money := PlayerStatsTable.Money + Score
+                    MakePlayerStatsTable<constructor>(PlayerStatsTable)
         then:
             if(Stat.Id() = StatType.Example.Id()):
                 _DebugUtil.Log("Example incremented by {Score}")
@@ -62,13 +62,13 @@ PlayerService := class<concrete>():
             if(Stat.Id() = StatType.Example.Id() and Player.IsActive[]):
                 ExampleStat := PlayerStatsTable.Example
                 set PlayerStatsMap[Player] = player_stats_table:
-                    MakePlayerStatsTable<constructor>(PlayerStatsTable)
                     Example := PlayerStatsTable.Example - Score
+                    MakePlayerStatsTable<constructor>(PlayerStatsTable)
             else if(Stat.Id() = StatType.Money.Id() and Player.IsActive[]):
                 MoneyStat := PlayerStatsTable.Money
                 set PlayerStatsMap[Player] = player_stats_table:
-                    MakePlayerStatsTable<constructor>(PlayerStatsTable)
                     Money := PlayerStatsTable.Money - Score
+                    MakePlayerStatsTable<constructor>(PlayerStatsTable)
         then:
             if(Stat.Id() = StatType.Example.Id()):
                 _DebugUtil.Log("Example decremented by {Score}")
@@ -87,8 +87,8 @@ PlayerService := class<concrete>():
             if(Stat.Id() = StatType.Example.Id() and Player.IsActive[]):
                 ExampleStat := PlayerStatsTable.Example
                 set PlayerStatsMap[Player] = player_stats_table:
-                    MakePlayerStatsTable<constructor>(PlayerStatsTable)
                     Example := Score
+                    MakePlayerStatsTable<constructor>(PlayerStatsTable)
         then:
             if(Stat.Id() = StatType.Example.Id()):
                 _DebugUtil.Log("Example set to {Score}")

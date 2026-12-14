@@ -20,6 +20,8 @@ GameManager := class(creative_device):
         AllPlayers:[]player = GetPlayspace().GetPlayers()
         for(Player:AllPlayers):
             _PlayerRepository.InitializePlayer(Player)
+        # Also initialize players who join after the game starts
+        GetPlayspace().PlayerAddedEvent().Subscribe(_PlayerRepository.InitializePlayer)
         IncrementStatButton.InteractedWithEvent.Subscribe(IncrementStat)
         DecrementStatButton.InteractedWithEvent.Subscribe(DecrementStat)
         SetStatButton.InteractedWithEvent.Subscribe(SetStat)

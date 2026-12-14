@@ -20,7 +20,7 @@ using { /Fortnite.com/Game }
 #Twitter: @GrinernCreates
 #Youtube: @GrinernCreates
 
-Template := class(creative_device):
+freeze_player := class(creative_device):
 
     @editable
     FreezeButtons: []conditional_button_device = array{conditional_button_device{} , conditional_button_device{} ,conditional_button_device{} ,conditional_button_device{}}

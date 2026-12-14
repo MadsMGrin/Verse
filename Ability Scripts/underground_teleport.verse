@@ -68,6 +68,9 @@ underground_teleport := class(creative_device):
             #This basically ensure that the teleporters are at the required location. (If you want to tweak specifically what height then change the Z for both of them).
             UpTeleporter.MoveTo(vector3{X:= ViewpointLocX, Y:= ViewpointLocY, Z:= 500.00}, rotation(ViewpointRot), 0.2)
             DownTeleporter.MoveTo(vector3{X:= ViewpointLocX, Y:= ViewpointLocY, Z:= 150.00}, rotation(ViewpointRot), 0.2)
+        else:
+            # Wait briefly if the player is currently eliminated or unavailable
+            Sleep(0.2)
 
     TeleportDownActivated(Agent:agent)<suspends>:void=
         #This is the part you in theory could change to make it that you have to press each trigger once to come up and down.

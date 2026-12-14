@@ -34,6 +34,8 @@ random_teleporter := class(creative_device):
         EnterRandomTeleporter.AgentEntersEvent.Subscribe(EnterEvent)
 
     EnterEvent(Agent:agent):void=
-        var RandomTeleporter:int = GetRandomInt(1, 21) # CHANGE THIS TO THE NUMBER OF TELEPORTERS
-        if(SelectedTeleporter := Teleporters[RandomTeleporter]):
-            SelectedTeleporter.Teleport(Agent)
+        if (Teleporters.Length > 0):
+            # Pick a random index between 0 and the last teleporter in the array
+            RandomTeleporter:int = GetRandomInt(0, Teleporters.Length - 1)
+            if (SelectedTeleporter := Teleporters[RandomTeleporter]):
+                SelectedTeleporter.Teleport(Agent)

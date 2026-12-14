@@ -68,9 +68,10 @@ object_follow_player := class(creative_device):
                 else:
                     break
  
-    FollowCharacter(Agent:agent)<suspends>:void = 
+    FollowCharacter(Agent:agent)<suspends>:void =
         loop:
             MoveObjectV2(Agent)
+            Sleep(0.0)
  
     SpawnEvent(Agent:agent):void =
         spawn:

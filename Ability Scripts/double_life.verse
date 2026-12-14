@@ -25,9 +25,9 @@ double_life := class(creative_device):
     @editable
     DoubleLife: down_but_not_out_device = down_but_not_out_device{}
 
-    amountOfLives: int = 1
+    var AmountOfLives: int = 1
 
-    OnBegin<override>()<suspends >:void=
+    OnBegin<override>()<suspends>:void=
         Print("@GrinernCreates Script Started")
         DoubleLife.AgentDownedEvent.Subscribe(DoubleLifeEvent)
 
@@ -36,7 +36,7 @@ double_life := class(creative_device):
             CheckForDoubleLife(Agent)
     
     CheckForDoubleLife(Agent:agent)<suspends>:void=
-        if(amountOfLives >= 1):
+        if (AmountOfLives >= 1):
             Sleep(1.0)
             DoubleLife.Revive(Agent)
             Print("Revived")
@@ -45,6 +45,6 @@ double_life := class(creative_device):
                 Player.SetHealth(100.0)
                 Player.SetShield(100.0)
             Print("Given health")
-            if(amountOfLives = 0):
-                DoubleLife.Disable
-            amountOfLives - 1
+            set AmountOfLives -= 1
+            if (AmountOfLives <= 0):
+                DoubleLife.Disable()

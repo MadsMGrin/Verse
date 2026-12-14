@@ -27,6 +27,9 @@ ConvertingMaybeAgent := class(creative_device):
     @editable
     ElimManager: elimination_manager_device = elimination_manager_device{}
 
+    @editable
+    ItemGranter: item_granter_device = item_granter_device{}
+
     OnBegin<override>()<suspends>:void=
         Print("@GrinernCreates Script Started")
         ElimManager.EliminationEvent.Subscribe(NextWeapon)

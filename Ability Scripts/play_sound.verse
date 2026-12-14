@@ -41,4 +41,4 @@ play_sound := class(creative_device):
 
     SoundActivated(Agent:agent)<suspends>:void=
         #Could be paired very good with the get_closest_player
-        SoundDevice.Play(ClosestAgent)
+        SoundDevice.Play(Agent)
