@@ -1,0 +1,46 @@
+name: "Script Request"
+description: "Suggest a new Verse script or UEFN system to add to this repository."
+title: "[Request]: "
+labels: ["enhancement", "script-request"]
+body:
+  - type: markdown
+    attributes:
+      value: "Thanks for suggesting a script! Fill out the details below so it can be built cleanly and kept easy for everyone to read."
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: "What should the script do?"
+      description: "Describe the mechanic, system, or gameplay loop clearly."
+      placeholder: "e.g., A respawnable loot chest that plays a VFX burst and grants a weighted random weapon."
+    validations:
+      required: true
+
+  - type: dropdown
+    id: approach
+    attributes:
+      label: "Preferred UEFN Approach"
+      options:
+        - "No preference"
+        - "Creative Devices / Props"
+        - "Scene Graph (Entities & Components)"
+        - "Verse UI"
+        - "Pure Verse Utility (math, RNG, persistence, etc.)"
+    validations:
+      required: true
+
+  - type: input
+    id: devices
+    attributes:
+      label: "Devices or Assets Involved (Optional)"
+      placeholder: "e.g., button_device, item_granter_device, mutator_zone_device"
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: "Extra Context / Reference"
+      description: "Links to a game mechanic, video, or extra details that help explain the idea."
+    validations:
+      required: false

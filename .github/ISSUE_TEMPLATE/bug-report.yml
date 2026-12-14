@@ -1,0 +1,44 @@
+name: "Broken / Outdated Script"
+description: "Report a script that fails to compile or behaves unexpectedly after a Fortnite / UEFN update."
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Epic updates Verse and UEFN frequently — thanks for helping keep these scripts working!"
+
+  - type: input
+    id: script
+    attributes:
+      label: "Which script is affected?"
+      placeholder: "e.g., Object Manipulation Scripts/pet_follow_scene_graph.verse"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: issue-type
+    attributes:
+      label: "What went wrong?"
+      options:
+        - "Verse compile error"
+        - "Runtime bug / doesn't work as expected in-game"
+        - "Unclear setup instructions / comments"
+    validations:
+      required: true
+
+  - type: textarea
+    id: error-log
+    attributes:
+      label: "Error Message / Output Log"
+      description: "Paste the exact Verse compiler error code/message or describe what happened in-game."
+      render: text
+    validations:
+      required: true
+
+  - type: input
+    id: uefn-version
+    attributes:
+      label: "UEFN / Fortnite Patch Version (Optional)"
+      placeholder: "e.g., v34.00 / Verse v1"
+    validations:
+      required: false
