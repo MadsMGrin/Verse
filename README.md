@@ -1,90 +1,137 @@
-# Verse Script Repository
+# UEFN Verse Open-Source Scripts
 
-![Verse Version](https://img.shields.io/badge/Verse-v1%20Verified-brightgreen?style=for-the-badge)
-![UEFN](https://img.shields.io/badge/UEFN-Ready-blue?style=for-the-badge)
+Clean, multiplayer-safe, drop-in Verse scripts for Unreal Editor for Fortnite (UEFN) — organized by gameplay domain so anyone new to UEFN or Verse can find what they need in seconds, follow the setup guide, and ship.
 
-A collection of easy-to-read, copy-paste-ready Verse scripts for UEFN / Fortnite Creative! 95% is created by me. The rest are extensions of scripts from creators.
+Created by **@GrinernCreates** (Discord: `@Grinern` | YouTube & X: `@GrinernCreates`) • Licensed under [MIT](LICENSE).
 
-> **Note:** As of **14/12/2026** and forward, **Gemini** will be assisting in creating and maintaining scripts in this repository.
-
----
-
-## Quick Start (How to Use These Scripts)
-
-1. Open your project in **UEFN** and open **Verse Explorer** (`Verse -> Verse Explorer`).
-2. Right-click your project folder → **Add new Verse file to project**, and paste in any script from the catalog below.
-3. Press `Ctrl + Shift + B` (**Build Verse Code**) — all scripts are verified to compile with **0 errors**.
-4. Drag the newly compiled device from your **Content Browser** (`CreativeDevices`) into your level and wire up the `@editable` fields listed in the script's top comments.
-
-Found a script broken by a new Fortnite update, or want a new system added? **[Open an Issue](../../issues/new/choose)**!
+[![Discord](https://img.shields.io/badge/Discord-Join%20Community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/kr7xzJjkQP)
+[![Patreon](https://img.shields.io/badge/Patreon-Support%20Creator-FF424D?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/cw/GrinernCreates)
 
 ---
 
-## Script Catalog
+## Quick Start (60 Seconds)
 
-### Ability Scripts
-| Script | What it does | Requirements |
-|---|---|---|
-| [double_life.verse](Ability%20Scripts/double_life.verse) | Revives a downed player with full HP/Shield a set number of times | `down_but_not_out_device` |
-| [freeze_player.verse](Ability%20Scripts/freeze_player.verse) | Temporarily freezes damaged targets in stasis when holding an ability item | `conditional_button_device`, `timer_device`, `class_and_team_selector_device`, `hud_message_device` |
-| [invisibility.verse](Ability%20Scripts/invisibility.verse) | Hides a player while they hold a specific keycard/item | `conditional_button_device` |
-| [life_steal.verse](Ability%20Scripts/life_steal.verse) | Heals the attacker for the damage they deal | `class_and_team_selector_device` |
-| [move_explosive_to_player.verse](Ability%20Scripts/move_explosive_to_player.verse) | Moves an explosive device to a player's viewpoint and detonates it | `signal_remote_manager_device`, `explosive_device` |
-| [play_cinematic.verse](Ability%20Scripts/play_cinematic.verse) | Triggers a cinematic sequence from a signal remote | `signal_remote_manager_device`, `cinematic_sequence_device` |
-| [play_sound.verse](Ability%20Scripts/play_sound.verse) | Plays an audio player device on signal remote activation | `signal_remote_manager_device`, `audio_player_device` |
-| [timed_abilities.verse](Ability%20Scripts/timed_abilities.verse) | Activates a timed damage amplifier and reverts class when the timer ends | `conditional_button_device`, `timer_device`, `damage_amplifier_powerup_device`, `class_and_team_selector_device` |
-| [underground_teleport.verse](Ability%20Scripts/underground_teleport.verse) | Teleports a player underground for 10s, then returns them to the surface | `signal_remote_manager_device`, `teleporter_device`, `trigger_device`, `class_and_team_selector_device` |
+1. Browse the **Folder Map** or **Script Catalog** below and copy any `.verse` file into your UEFN project's `Content/` folder (or drop the entire repo in — all folder & symbol names are collision-free).
+2. Read the subfolder's `README.md` (or the `UEFN Setup:` block at the top of the file) for required devices, wiring steps, `@editable` options, and copy-paste Verse examples.
+3. In UEFN: **Verse -> Build Verse Code**, drag the generated Creative Device into your island, and assign the `@editable` fields in the Details panel.
 
-### Good To Know Scripts
-| Script | What it does | Requirements |
-|---|---|---|
-| [ConvertingMaybeAgent.verse](Good%20To%20Know%20Scripts/ConvertingMaybeAgent.verse) | Shows how to unwrap `?agent` into `agent` safely | `elimination_manager_device`, `item_granter_device` |
-| [rng.verse](Good%20To%20Know%20Scripts/rng.verse) | Weighted loot/rarity roller with Luck scaling and per-player Pity counter | Pure Verse (`button_device` for test example) |
-| [number_formatter.verse](Good%20To%20Know%20Scripts/number_formatter.verse) | Formats numbers into `1.3K`, `4.5M`, ... up to `Vg` (`10^63`) or with commas (`1,250`) | Pure Verse (no devices needed) |
-| [cooldown_manager.verse](Good%20To%20Know%20Scripts/cooldown_manager.verse) | Zero-loop per-player cooldown manager (`TryUse`, `IsOnCooldown`, `GetRemainingSeconds`) | Pure Verse (`button_device` for test example) |
-| [match_state_machine.verse](Good%20To%20Know%20Scripts/match_state_machine.verse) | Enum-driven round loop (`WaitingForPlayers → Warmup → Playing → PostRound`) with early-end support | Pure Verse (optional `teleporter_device`) |
-
-### Object Manipulation Scripts
-| Script | What it does | Requirements |
-|---|---|---|
-| [object_follow_player.verse](Object%20Manipulation%20Scripts/object_follow_player.verse) | Smoothly moves a device/object to follow a player | `button_device`, `player_spawner_device` |
-| [pet_follow_prop.verse](Object%20Manipulation%20Scripts/pet_follow_prop.verse) | Smooth hovering pet follow behind/beside a player using a **Creative Prop** | `creative_prop`, `button_device` |
-| [pet_follow_scene_graph.verse](Object%20Manipulation%20Scripts/pet_follow_scene_graph.verse) | Runtime-spawned hovering pet follow using **Scene Graph** entities | Scene Graph, `button_device` |
-| [hauling_controller.verse](Object%20Manipulation%20Scripts/hauling_controller.verse) | Pick up, carry, deliver, and respawn **Creative Props** | `creative_prop`, `button_device`, `mutator_zone_device` |
-| [hauling_controller_scene_graph.verse](Object%20Manipulation%20Scripts/hauling_controller_scene_graph.verse) | Pick up, carry, deliver, and respawn **Scene Graph** entities | Scene Graph, `button_device`, `mutator_zone_device` |
-| [area_unlock_gate.verse](Object%20Manipulation%20Scripts/area_unlock_gate.verse) | Per-player pay-to-unlock barrier gate with persistent save across sessions | Verse Persistence, `barrier_device`, `conditional_button_device` |
-| [random_system.verse](Object%20Manipulation%20Scripts/random_system.verse) | Picks and plays 1 of 5 random cinematic events + timers | `conditional_button_device`, `cinematic_sequence_device`, `timer_device` |
-| [random_teleporter.verse](Object%20Manipulation%20Scripts/random_teleporter.verse) | Teleports a player to a random teleporter from an array | `mutator_zone_device`, `teleporter_device` |
-| [CrateSystem/](Object%20Manipulation%20Scripts/CrateSystem/README.md) | Modular crate reward system with waypoints (`GameManager`, `CrateController`, `CrateService`) | `button_device`, `beacon_device`, `item_granter_device` |
-
-### Player Manipulation Scripts
-| Script | What it does | Requirements |
-|---|---|---|
-| [get_closest_player.verse](Player%20Manipulation%20Scripts/get_closest_player.verse) | Finds the closest `fort_character` to a given position | Pure Verse |
-| [instant_spawn.verse](Player%20Manipulation%20Scripts/instant_spawn.verse) | Instantly respawns an eliminated player at a custom coordinate | `elimination_manager_device` |
-| [econ.verse](Player%20Manipulation%20Scripts/econ.verse) | Economy math toolkit: upgrade cost curves, bulk costs, payouts, stacked multipliers, UTC day helpers | Pure Verse |
-| [daily.verse](Player%20Manipulation%20Scripts/daily.verse) | Persistent 3-a-day auto-rotating UTC daily challenges with progress & auto-claim | Verse Persistence (`button_device` for test example) |
-| [daily_gift.verse](Player%20Manipulation%20Scripts/daily_gift.verse) | Persistent daily gift NPC with up to 7-day consecutive login streak rewards | Verse Persistence, `character_device` |
-| [afk_income_zone.verse](Player%20Manipulation%20Scripts/afk_income_zone.verse) | Passive income while standing in an AFK zone with multiplier & optional Item Granter | `mutator_zone_device`, optional `item_granter_device` |
-| [Persistence/](Player%20Manipulation%20Scripts/Persistence/) | Layered persistent player stats architecture (Repository / Service / Stats / DebugUtil) | Verse Persistence, `button_device` |
-
-### UI Scripts
-| Script | What it does | Requirements |
-|---|---|---|
-| [toasts.verse](UI%20Scripts/toasts.verse) | Per-player stacked toast notification banners (fade in/hold/fade out + queue) | Pure Verse UI (`button_device` for test example) |
-| [floaters.verse](UI%20Scripts/floaters.verse) | Flicker-free floating popup text (`+50 Coins`) that drifts upward and fades out | Pure Verse UI (`button_device` for test example) |
+> **Scene Graph scripts** (`*_scene_graph.verse`) require **Experimental -> Scene Graph** enabled in your UEFN Project Settings.
 
 ---
 
-## Social Links
-[![youtube](https://img.shields.io/badge/youtube-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://www.youtube.com/channel/UCpywA1oPJDbtSQcPtl_jkjQ/)
+## Folder Map
 
-[![twitter](https://img.shields.io/badge/twitter-1DA1F2?style=for-the-badge&logo=twitter&logoColor=white)](https://twitter.com/GrinernCreates)
+Every folder includes its own detailed `README.md` with wiring checklists, `@editable` reference tables, and copy-paste Verse snippets:
 
-## Credits
-Some of these scripts are inspiration and extensions from scripts of these creators:
+| Folder | Guide | What's Inside |
+| --- | --- | --- |
+| [`combat_and_abilities/`](combat_and_abilities/README.md) | [Read Guide →](combat_and_abilities/README.md) | Active abilities, dashes, lifesteal, freeze-on-hit, auto-revive, spawn immunity & timed buffs (9 scripts) |
+| [`economy_and_progression/`](economy_and_progression/README.md) | [Read Guide →](economy_and_progression/README.md) | AFK income, persistent area gates, daily quests & gifts, economy math, promo codes & [modular persistence](economy_and_progression/persistence/README.md) (9 files) |
+| [`game_flow_and_rounds/`](game_flow_and_rounds/README.md) | [Read Guide →](game_flow_and_rounds/README.md) | Match state machine, countdown clock, leaderboards, team balancer, streaks & random events (6 scripts) |
+| [`players_and_lifecycle/`](players_and_lifecycle/README.md) | [Read Guide →](players_and_lifecycle/README.md) | Player lifecycle hub, AFK/idle detector, instant respawn, spatial targeting & stat modifier stacks (5 scripts) |
+| [`props_and_companions/`](props_and_companions/README.md) | [Read Guide →](props_and_companions/README.md) | Prop pose animator, hauling & floating pets (Creative Prop + Scene Graph versions) (6 scripts) |
+| [`world_and_interactions/`](world_and_interactions/README.md) | [Read Guide →](world_and_interactions/README.md) | Loot crates with waypoints, proximity detector, random teleporter & audiovisual FX cue bundles (4 scripts) |
+| [`ui_hud/`](ui_hud/README.md) | [Read Guide →](ui_hud/README.md) | Pure-Verse HUD widgets — floating combat text, animated progress bars & queued toasts (3 scripts) |
+| [`core_utilities/`](core_utilities/README.md) | [Read Guide →](core_utilities/README.md) | Zero-device building blocks — cooldown manager, number formatter & weighted RNG with luck/pity (3 scripts) |
+| [`starters/`](starters/README.md) | [Read Guide →](starters/README.md) | Minimal Creative Device template & beginner `?agent` unwrapping reference (2 scripts) |
 
-- [@GraemeBull](https://www.youtube.com/@GraemeBull)
-- [@MaestroShark](https://www.youtube.com/@MaestroShark)
-- [@PiEqualsThree3](https://www.youtube.com/@piequalsthree3)
-- [@WarforgeXP](https://www.youtube.com/@WarforgeXP)
+---
+
+## Complete Script Catalog
+
+### [`combat_and_abilities/`](combat_and_abilities/README.md) — Combat & Player Abilities
+| File | What It Does | Devices Needed |
+| --- | --- | --- |
+| [`combat_and_abilities/double_life.verse`](combat_and_abilities/double_life.verse) | Per-player auto-revive with configurable lives, delay, health & shield | Down But Not Out Device |
+| [`combat_and_abilities/freeze_on_hit.verse`](combat_and_abilities/freeze_on_hit.verse) | Freezes damaged targets in stasis while attacker holds a key item (safe re-hit extension) | Conditional Button *(+ optional Class/Timer/HUD)* |
+| [`combat_and_abilities/input_impulse_ability.verse`](combat_and_abilities/input_impulse_ability.verse) | Input Trigger-driven directional dash / air-boost with per-player cooldown, charge pool & ground/air reset | Input Trigger, Movement Modulator and/or Launch Trigger |
+| [`combat_and_abilities/item_invisibility.verse`](combat_and_abilities/item_invisibility.verse) | Turns players invisible while holding a key item (state-diffed, no tick spam) | Conditional Button |
+| [`combat_and_abilities/life_steal.verse`](combat_and_abilities/life_steal.verse) | Class-scoped lifesteal healing a configurable fraction of damage dealt | Class & Team Selector |
+| [`combat_and_abilities/remote_explosive.verse`](combat_and_abilities/remote_explosive.verse) | Detonates and resets an Explosive Device in front of the player with cooldown & busy lock | Signal Remote Manager, Explosive Device |
+| [`combat_and_abilities/spawn_immunity.verse`](combat_and_abilities/spawn_immunity.verse) | Configurable post-spawn invulnerability window that cancels early on damage dealt or fire input | None *(+ optional Spawners, Input Trigger, VFX, HUD, Audio)* |
+| [`combat_and_abilities/timed_buff.verse`](combat_and_abilities/timed_buff.verse) | Timed class swap and/or Damage Amplifier Powerup with automatic revert | Conditional Button(s), Timer Device |
+| [`combat_and_abilities/underground_teleport.verse`](combat_and_abilities/underground_teleport.verse) | Per-player vertical phase teleport underground with auto-return or manual toggle | Signal Remote Manager |
+
+### [`economy_and_progression/`](economy_and_progression/README.md) — Economy, Persistence & Progression
+| File | What It Does | Devices Needed |
+| --- | --- | --- |
+| [`economy_and_progression/afk_income_zone.verse`](economy_and_progression/afk_income_zone.verse) | Passive interval income while standing in a zone (exploit-proof enter/exit guard) | Mutator Zone *(+ optional Item Granter)* |
+| [`economy_and_progression/area_unlock_gate.verse`](economy_and_progression/area_unlock_gate.verse) | Persistent per-player pay-to-unlock Barrier gates (never double-charges unlocked players) | Barrier, Button, hidden Conditional Button |
+| [`economy_and_progression/daily_challenges.verse`](economy_and_progression/daily_challenges.verse) | Persistent UTC daily quests with cumulative (`"total"`) & high-score (`"best"`) goals | None *(+ optional test Buttons)* |
+| [`economy_and_progression/daily_gift.verse`](economy_and_progression/daily_gift.verse) | Persistent UTC daily login streak NPC with scaling rewards | Character Device *(+ optional Item Granter)* |
+| [`economy_and_progression/economy_math.verse`](economy_and_progression/economy_math.verse) | Pure math library: exponential upgrade curves, bulk costs, diminishing payouts, UTC rollovers | None |
+| [`economy_and_progression/one_time_code_redeemer.verse`](economy_and_progression/one_time_code_redeemer.verse) | Persistent per-player claimed-ID validator (`TryRedeem(Player, CodeId)`) with duplicate rejection & optional button/reward wiring | None *(+ optional Buttons, Item Granters, Triggers)* |
+| [`economy_and_progression/persistence/`](economy_and_progression/persistence/README.md) | Modular 3-file Verse Persistence starter (`Money`, `XP`, `Eliminations` + Increment/Decrement/Set) | None *(+ optional demo Buttons)* |
+
+### [`game_flow_and_rounds/`](game_flow_and_rounds/README.md) — Match Flow, Teams & Leaderboards
+| File | What It Does | Devices Needed |
+| --- | --- | --- |
+| [`game_flow_and_rounds/countdown_clock.verse`](game_flow_and_rounds/countdown_clock.verse) | Drift-free countdown clock (`Start`/`Pause`/`Resume`/`Reset`/`Cancel`), `MM:SS` formatter, threshold callbacks & `CompletedEvent` | None *(+ optional Triggers)* |
+| [`game_flow_and_rounds/leaderboard_sorter.verse`](game_flow_and_rounds/leaderboard_sorter.verse) | Deterministic top-N sorter for `[player]int` & `[player]float` with competition ranks (`1, 1, 3`), tie-breaking & Billboard updates | None *(+ optional Billboard Devices)* |
+| [`game_flow_and_rounds/match_state_machine.verse`](game_flow_and_rounds/match_state_machine.verse) | 4-phase round loop (`WaitingForPlayers -> Warmup -> Playing -> PostRound`) with `EndRoundEarly()` hook | None *(+ optional Teleporters)* |
+| [`game_flow_and_rounds/random_event_runner.verse`](game_flow_and_rounds/random_event_runner.verse) | Array-driven random Cinematic Sequence & Timer runner with anti-repeat | Conditional Button, Cinematic Sequences |
+| [`game_flow_and_rounds/streak_tracker.verse`](game_flow_and_rounds/streak_tracker.verse) | Per-player streak/combo counter with optional auto-decay, milestone Triggers & elim/leave reset | None *(+ optional Triggers)* |
+| [`game_flow_and_rounds/team_balancer.verse`](game_flow_and_rounds/team_balancer.verse) | Keeps N teams balanced across initial spawn, join-in-progress & disconnects with optional auto-rebalance and shuffle | Class & Team Selectors (2+) *(+ optional Triggers)* |
+
+### [`players_and_lifecycle/`](players_and_lifecycle/README.md) — Player Lifecycle, Spawning & Stats
+| File | What It Does | Devices Needed |
+| --- | --- | --- |
+| [`players_and_lifecycle/inactivity_monitor.verse`](players_and_lifecycle/inactivity_monitor.verse) | Idle/AFK detector tracking position & view rotation delta with `OnBecameIdle`/`OnResumedActive` and Trigger/Teleporter hooks | None *(+ optional Triggers, Teleporters)* |
+| [`players_and_lifecycle/instant_respawn.verse`](players_and_lifecycle/instant_respawn.verse) | Instant respawn on elimination at an editable prop marker or world coordinates | Elimination Manager *(+ optional Prop marker)* |
+| [`players_and_lifecycle/player_lifecycle.verse`](players_and_lifecycle/player_lifecycle.verse) | Session & player lifecycle hub (join-in-progress, elimination, respawn, leave cleanup & auto-cancelable loops) | None *(+ optional Player Spawners)* |
+| [`players_and_lifecycle/player_targeting.verse`](players_and_lifecycle/player_targeting.verse) | Reusable `FindClosestCharacter[]` spatial helper with self-exclusion & range cap | None |
+| [`players_and_lifecycle/stat_modifier_stack.verse`](players_and_lifecycle/stat_modifier_stack.verse) | Per-player source-keyed buff/multiplier stack (`AddModifier`/`RemoveModifier`/`GetTotalMultiplier`) with race-safe timed expiry | None *(+ optional test Buttons)* |
+
+### [`props_and_companions/`](props_and_companions/README.md) — Props, Hauling, Pets & Animators
+| File | What It Does | Devices Needed |
+| --- | --- | --- |
+| [`props_and_companions/hauling_controller.verse`](props_and_companions/hauling_controller.verse) | Pick up, carry (horizon-locked), and deliver Creative Props with a delivery reward hook | Creative Props, Buttons, Mutator Zone |
+| [`props_and_companions/hauling_controller_scene_graph.verse`](props_and_companions/hauling_controller_scene_graph.verse) | Scene Graph entity version of the hauling controller | Buttons, Mutator Zone *(Scene Graph)* |
+| [`props_and_companions/pet_follow_prop.verse`](props_and_companions/pet_follow_prop.verse) | Smooth hovering Creative Prop pet follower with bobbing & leave cleanup | Creative Prop, Button |
+| [`props_and_companions/pet_follow_scene_graph.verse`](props_and_companions/pet_follow_scene_graph.verse) | Per-player multiplayer Scene Graph pet entity spawner & follower | Button *(Scene Graph)* |
+| [`props_and_companions/prop_follow_player.verse`](props_and_companions/prop_follow_player.verse) | Smoothly moves any Creative Prop toward a spawned player with XYZ offset | Creative Prop, Player Spawner |
+| [`props_and_companions/prop_pose_animator.verse`](props_and_companions/prop_pose_animator.verse) | Multi-pose Creative Prop transform animator (`Toggle`, `StepForward`, `OneShot`, `Loop`, `PingPong`, pause & auto-return) | Creative Prop *(+ optional Button/Trigger)* |
+
+### [`world_and_interactions/`](world_and_interactions/README.md) — Pickups, Proximity, Teleporters & FX
+| File | What It Does | Devices Needed |
+| --- | --- | --- |
+| [`world_and_interactions/crate_pickup_system.verse`](world_and_interactions/crate_pickup_system.verse) | Multi-crate loot pickups with auto-snapped Beacon waypoints & optional respawn timer | Button, Item Granter *(+ optional Beacon, Prop)* |
+| [`world_and_interactions/fx_cue_bundle.verse`](world_and_interactions/fx_cue_bundle.verse) | Reusable audiovisual cue bundle (VFX, Audio, Cinematic, HUD) with `Play(Agent)`/`PlayForAll()` & Remote/Trigger wiring | Optional VFX, Audio, Cinematic, HUD, Signal Remote, Trigger |
+| [`world_and_interactions/proximity_detector.verse`](world_and_interactions/proximity_detector.verse) | Lightweight distance-based enter/exit detector around any Creative Prop or Device with hysteresis, 2D/3D mode & elim/leave cleanup | None *(+ optional Prop/Device & Triggers)* |
+| [`world_and_interactions/random_teleporter.verse`](world_and_interactions/random_teleporter.verse) | Teleports entering players to a random destination with per-player avoid-repeat | Mutator Zone, Teleporters (2+) |
+
+### [`ui_hud/`](ui_hud/README.md) — Pure Verse HUD Widgets (Zero UMG Assets)
+| File | What It Does | Devices Needed |
+| --- | --- | --- |
+| [`ui_hud/floaters.verse`](ui_hud/floaters.verse) | Rising, fading floating combat/reward text (`ShowFloater(Player, "+50", NamedColors.Gold)`) | None |
+| [`ui_hud/progress_bar_hud.verse`](ui_hud/progress_bar_hud.verse) | Smooth pure-Verse HUD progress bar for XP, stamina, boss HP, or capture meters with color thresholds & leave cleanup | None *(+ optional Demo Button)* |
+| [`ui_hud/toasts.verse`](ui_hud/toasts.verse) | Queued top-center notification banners with fade & max-visible cap (`ShowToast(...)`) | None |
+
+### [`core_utilities/`](core_utilities/README.md) — Reusable Building Blocks
+| File | What It Does | Devices Needed |
+| --- | --- | --- |
+| [`core_utilities/cooldown_manager.verse`](core_utilities/cooldown_manager.verse) | Per-player ability cooldown class with `TryUse[Player]` & disconnect cleanup | None |
+| [`core_utilities/number_formatter.verse`](core_utilities/number_formatter.verse) | Formats large numbers (`1.3K`, `4.5M`, `1.5Sp`, `4,500,000`) | None |
+| [`core_utilities/weighted_rng.verse`](core_utilities/weighted_rng.verse) | Weighted drop tables with luck scaling and per-player pity guarantee | None |
+
+### [`starters/`](starters/README.md) — Templates & Beginner References
+| File | What It Does | Devices Needed |
+| --- | --- | --- |
+| [`starters/device_template.verse`](starters/device_template.verse) | Minimal, clean starter boilerplate for new UEFN Creative Devices | None |
+| [`starters/maybe_agent_example.verse`](starters/maybe_agent_example.verse) | Beginner reference for safely unwrapping `?agent` device events | Elimination Manager, Item Granter |
+
+---
+
+## Design Standards
+Scripts in this repository follow five core rules:
+1. **Multiplayer-safe**: stateful devices track per-player state in `[player]T` maps, handle join-in-progress via `PlayerAddedEvent` or event-driven lazy initialization, and clean up per-player runtime maps on `PlayerRemovedEvent` where applicable.
+2. **Plug-and-play**: device tunables are exposed via `@editable` with safe defaults (pure-Verse UI helpers expose top-of-file constants) and include a `UEFN Setup` checklist.
+3. **Zero collisions**: safe to drop the entire repository into a single UEFN project at once (category submodules are exported via `module_exports.verse`).
+4. **Minimal imports**: only the `using` modules each file actually needs.
+5. **No log spam**: runtime debug prints are gated behind `@editable DebugLog : logic = false` (or `RunExampleOnStart`, except explicit example demo buttons).
+
+---
+
+## Community & Support
+- **Discord:** [Join the Discord Server](https://discord.gg/kr7xzJjkQP)
+- **Patreon:** [Support on Patreon](https://www.patreon.com/cw/GrinernCreates)
