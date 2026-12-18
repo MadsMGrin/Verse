@@ -2,3 +2,9 @@
 Thumbs.db
 *.tmp
 *.bak
+*.digest.verse
+*.vproject
+vproject/
+Fortnite/
+UnrealEngine/
+Verse/
