@@ -15,35 +15,86 @@ using { /Verse.org/SpatialMath }
 #
 # UEFN Setup:
 #   1. Enable Scene Graph in Project Settings (Experimental).
-#   2. Add pickup stations to `PickupStations` (Button + SpawnLocation).
+#   2. Add pickup stations to `PickupStations` (Button + SpawnLocation +
+#      optional `OptionalRewardGranter`).
 #   3. Place a Mutator Zone Device and assign `DeliveryZone`.
+#   4. Optional: subscribe to `OnItemDelivered` in Verse to credit `RewardValue`.
 # ============================================================================
 
-sg_pickup_station := class<concrete>:
+sg_haul_delivered_info<public> := struct:
+    Player<public> : player
+    StationIndex<public> : int
+    ItemName<public> : string
+    RewardValue<public> : int
+
+sg_haul_signal_entry<internal> := class:
+    Id<public> : int
+    Callback<public> : type {_(:sg_haul_delivered_info) : void}
+
+sg_haul_signal_handle<internal> := class(cancelable):
+    Owner<public> : sg_haul_delivered_signal
+    TokenId<public> : int
+    var Active<private> : logic = true
+
+    Cancel<override>()<transacts> : void =
+        if (Active?):
+            set Active = false
+            Owner.RemoveEntry(TokenId)
+
+sg_haul_delivered_signal<public> := class:
+    var NextId<private> : int = 1
+    var Entries<private> : []sg_haul_signal_entry = array{}
+
+    Subscribe<public>(Callback : type {_(:sg_haul_delivered_info) : void})<transacts> : cancelable =
+        Token := NextId
+        set NextId += 1
+        Entry := sg_haul_signal_entry{Id := Token, Callback := Callback}
+        set Entries += array{Entry}
+        sg_haul_signal_handle{Owner := Self, TokenId := Token}
+
+    Emit<internal>(Payload : sg_haul_delivered_info) : void =
+        Snapshot := Entries
+        for (Entry : Snapshot):
+            Entry.Callback(Payload)
+
+    RemoveEntry<internal>(TokenId : int)<transacts> : void =
+        var Remaining : []sg_haul_signal_entry = array{}
+        for (Entry : Entries):
+            if (Entry.Id <> TokenId):
+                set Remaining += array{Entry}
+        set Entries = Remaining
+
+    Clear<internal>()<transacts> : void =
+        set Entries = array{}
+
+sg_pickup_station<public> := class<concrete>:
     @editable
-    PickupButton : button_device = button_device{}
+    PickupButton<public> : button_device = button_device{}
 
     @editable
-    SpawnLocation : vector3 = vector3{Forward := 0.0, Left := 0.0, Up := 100.0}
+    SpawnLocation<public> : vector3 = vector3{Forward := 0.0, Left := 0.0, Up := 100.0}
 
     @editable
-    ItemName : string = "Crate"
+    ItemName<public> : string = "Crate"
 
     @editable
-    RewardValue : int = 50
+    RewardValue<public> : int = 50
 
-    var IsAvailable : logic = true
-    var ActiveEntity : ?entity = false
-    var HomeTransform : transform = transform{}
+    @editable
+    OptionalRewardGranter<public> : ?item_granter_device = false
 
-sg_pickup_listener := class:
+    var IsAvailable<internal> : logic = true
+    var ActiveEntity<internal> : ?entity = false
+    var HomeTransform<internal> : transform = transform{}
+
+sg_pickup_listener<internal> := class:
     Controller : hauling_controller_scene_graph
     StationIndex : int
 
     OnButtonPressed(Agent : agent) : void =
         Controller.TryPickUpItem(Agent, StationIndex)
 
-hauling_controller_scene_graph := class(creative_device):
+hauling_controller_scene_graph<public> := class(creative_device):
 
     @editable
     PickupStations : []sg_pickup_station = array{}
@@ -69,18 +120,35 @@ hauling_controller_scene_graph := class(creative_device):
     @editable
     DebugLog : logic = false
 
-    var CarriedIndexByPlayer : [player]int = map{}
+    # Fired whenever a player delivers a carried Scene Graph entity into `DeliveryZone`.
+    OnItemDelivered<public> : sg_haul_delivered_signal = sg_haul_delivered_signal{}
+
+    var CarriedIndexByPlayer<private> : [player]int = map{}
+    var Subscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
         for (Index -> Station : PickupStations):
             Listener := sg_pickup_listener{Controller := Self, StationIndex := Index}
-            Station.PickupButton.InteractedWithEvent.Subscribe(Listener.OnButtonPressed)
+            set Subscriptions += array{Station.PickupButton.InteractedWithEvent.Subscribe(Listener.OnButtonPressed)}
             SpawnStationEntity(Station)
 
-        DeliveryZone.AgentEntersEvent.Subscribe(OnEnteredDeliveryZone)
-        GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        set Subscriptions += array{
+            DeliveryZone.AgentEntersEvent.Subscribe(OnEnteredDeliveryZone),
+            GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        }
 
-    SpawnStationEntity(Station : sg_pickup_station) : void =
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+        for (Station : PickupStations):
+            if (ItemEntity := Station.ActiveEntity?):
+                ItemEntity.RemoveFromParent()
+                set Station.ActiveEntity = false
+        set CarriedIndexByPlayer = map{}
+        OnItemDelivered.Clear()
+
+    SpawnStationEntity<private>(Station : sg_pickup_station) : void =
         if (SimRoot := GetSimulationEntity[]):
             ScaleVec := vector3{Left := ItemScale, Up := ItemScale, Forward := ItemScale}
             SpawnTransform := transform{
@@ -99,10 +167,10 @@ hauling_controller_scene_graph := class(creative_device):
             set Station.IsAvailable = true
             Station.PickupButton.Enable()
 
-    CreateItemMeshComponent(ItemEntity : entity) : component =
+    CreateItemMeshComponent<private>(ItemEntity : entity) : component =
         cube{Entity := ItemEntity}
 
-    TryPickUpItem(Agent : agent, StationIndex : int) : void =
+    TryPickUpItem<public>(Agent : agent, StationIndex : int) : void =
         if (Player := player[Agent], Station := PickupStations[StationIndex]):
             if (not Station.IsAvailable?):
                 return
@@ -116,7 +184,7 @@ hauling_controller_scene_graph := class(creative_device):
                 Print("[hauling_sg] Picked up {Station.ItemName}")
             spawn { CarryEntityLoop(Player, StationIndex) }
 
-    CarryEntityLoop(Player : player, StationIndex : int)<suspends> : void =
+    CarryEntityLoop<private>(Player : player, StationIndex : int)<suspends> : void =
         TickSeconds : float = 0.05
         ScaleVec := vector3{Left := ItemScale, Up := ItemScale, Forward := ItemScale}
         SafeEase := Clamp(CarryEaseSpeed, 0.05, 1.0)
@@ -145,22 +213,36 @@ hauling_controller_scene_graph := class(creative_device):
             else:
                 break
 
-    OnEnteredDeliveryZone(Agent : agent) : void =
+    OnEnteredDeliveryZone<private>(Agent : agent) : void =
         if (Player := player[Agent], StationIndex := CarriedIndexByPlayer[Player], Station := PickupStations[StationIndex]):
             RemoveCarrierEntry(Player)
             if (ItemEntity := Station.ActiveEntity?):
                 ItemEntity.RemoveFromParent()
                 set Station.ActiveEntity = false
 
+            if (Granter := Station.OptionalRewardGranter?):
+                Granter.GrantItem(Player)
+
+            OnItemDelivered.Emit(sg_haul_delivered_info{
+                Player := Player
+                StationIndex := StationIndex
+                ItemName := Station.ItemName
+                RewardValue := Station.RewardValue
+            })
+
             if (DebugLog?):
                 Print("[hauling_sg] Delivered {Station.ItemName} (+{Station.RewardValue})")
             spawn { RespawnStationAfterDelay(StationIndex) }
 
-    OnPlayerRemoved(LeavingPlayer : player) : void =
-        if (StationIndex := CarriedIndexByPlayer[LeavingPlayer]):
-            ReturnItemHome(LeavingPlayer, StationIndex)
+    # Drops any entity currently carried by `Player` and returns it home.
+    DropCarriedItem<public>(Player : player) : void =
+        if (StationIndex := CarriedIndexByPlayer[Player]):
+            ReturnItemHome(Player, StationIndex)
 
-    ReturnItemHome(Player : player, StationIndex : int) : void =
+    OnPlayerRemoved<private>(LeavingPlayer : player) : void =
+        DropCarriedItem(LeavingPlayer)
+
+    ReturnItemHome<private>(Player : player, StationIndex : int) : void =
         RemoveCarrierEntry(Player)
         if (Station := PickupStations[StationIndex]):
             if (ItemEntity := Station.ActiveEntity?):
@@ -168,12 +250,12 @@ hauling_controller_scene_graph := class(creative_device):
             set Station.IsAvailable = true
             Station.PickupButton.Enable()
 
-    RespawnStationAfterDelay(StationIndex : int)<suspends> : void =
+    RespawnStationAfterDelay<private>(StationIndex : int)<suspends> : void =
         Sleep(Max(0.1, RespawnDelaySeconds))
         if (Station := PickupStations[StationIndex]):
             SpawnStationEntity(Station)
 
-    RemoveCarrierEntry(PlayerToRemove : player) : void =
+    RemoveCarrierEntry<private>(PlayerToRemove : player) : void =
         var Updated : [player]int = map{}
         for (Key -> Val : CarriedIndexByPlayer, Key <> PlayerToRemove):
             if (set Updated[Key] = Val) {}

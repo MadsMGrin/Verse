@@ -19,7 +19,7 @@ using { /Verse.org/SpatialMath }
 #   3. Swap `sphere{Entity := PetEntity}` with your own mesh component.
 # ============================================================================
 
-pet_follow_scene_graph := class(creative_device):
+pet_follow_scene_graph<public> := class(creative_device):
 
     @editable
     SpawnPetButton : button_device = button_device{}
@@ -42,26 +42,52 @@ pet_follow_scene_graph := class(creative_device):
     @editable
     PetYawOffsetDegrees : float = 0.0
 
-    var ActivePets : [player]entity = map{}
+    @editable
+    DebugLog : logic = false
+
+    var ActivePets<private> : [player]entity = map{}
+    var Subscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
-        SpawnPetButton.InteractedWithEvent.Subscribe(OnTogglePet)
-        GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerLeft)
+        set Subscriptions += array{
+            SpawnPetButton.InteractedWithEvent.Subscribe(OnTogglePet),
+            GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerLeft)
+        }
 
-    OnTogglePet(Agent : agent) : void =
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+        for (Player -> PetEntity : ActivePets):
+            PetEntity.RemoveFromParent()
+        set ActivePets = map{}
+
+    # Returns true if `Player` currently has an active Scene Graph pet.
+    HasActivePet<public>(Player : player)<transacts> : logic =
+        if (ActivePets[Player]):
+            return true
+        return false
+
+    # Toggles spawning/despawning `Player`'s Scene Graph pet entity.
+    TogglePet<public>(Player : player) : void =
+        if (ExistingPet := ActivePets[Player]):
+            ExistingPet.RemoveFromParent()
+            RemovePetEntry(Player)
+            if (DebugLog?):
+                Print("[pet_follow_sg] Pet despawned")
+        else:
+            SpawnPetForPlayer(Player)
+
+    OnTogglePet<private>(Agent : agent) : void =
         if (Player := player[Agent]):
-            if (ExistingPet := ActivePets[Player]):
-                ExistingPet.RemoveFromParent()
-                RemovePetEntry(Player)
-            else:
-                SpawnPetForPlayer(Player)
+            TogglePet(Player)
 
-    OnPlayerLeft(LeavingPlayer : player) : void =
+    OnPlayerLeft<private>(LeavingPlayer : player) : void =
         if (ExistingPet := ActivePets[LeavingPlayer]):
             ExistingPet.RemoveFromParent()
             RemovePetEntry(LeavingPlayer)
 
-    SpawnPetForPlayer(Player : player) : void =
+    SpawnPetForPlayer<private>(Player : player) : void =
         if (Character := Player.GetFortCharacter[], CharEntity := Character.GetEntity[], SimRoot := CharEntity.GetSimulationEntity[]):
             PetEntity := entity{}
             PetEntity.AddComponents(array{CreatePetMeshComponent(PetEntity)})
@@ -76,12 +102,14 @@ pet_follow_scene_graph := class(creative_device):
             })
 
             if (set ActivePets[Player] = PetEntity) {}
+            if (DebugLog?):
+                Print("[pet_follow_sg] Pet spawned")
             spawn { FollowPlayerLoop(Player, PetEntity) }
 
-    CreatePetMeshComponent(PetEntity : entity) : component =
+    CreatePetMeshComponent<private>(PetEntity : entity) : component =
         sphere{Entity := PetEntity}
 
-    FollowPlayerLoop(Player : player, PetEntity : entity)<suspends> : void =
+    FollowPlayerLoop<private>(Player : player, PetEntity : entity)<suspends> : void =
         TickSeconds : float = 0.05
         ScaleVec := vector3{Left := PetScale, Up := PetScale, Forward := PetScale}
         SafeEase := Clamp(EaseSpeed, 0.05, 1.0)
@@ -114,7 +142,7 @@ pet_follow_scene_graph := class(creative_device):
             else:
                 break
 
-    RemovePetEntry(PlayerToRemove : player) : void =
+    RemovePetEntry<private>(PlayerToRemove : player) : void =
         var UpdatedMap : [player]entity = map{}
         for (Key -> Value : ActivePets, Key <> PlayerToRemove):
             if (set UpdatedMap[Key] = Value) {}

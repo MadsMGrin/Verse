@@ -84,6 +84,7 @@ Immediately respawns eliminated players at an editable coordinate or at the tran
 | `RespawnPosition` | `vector3` | `(0.0, 0.0, 200.0)` | Fallback world position if no marker prop is assigned |
 | `RespawnYawDegrees` | `float` | `0.0` | Fallback facing yaw in degrees |
 | `RespawnDelaySeconds` | `float` | `0.1` | Brief delay before calling `Respawn()` |
+| `DebugLog` | `logic` | `false` | Prints respawn logs when `true` |
 
 ---
 

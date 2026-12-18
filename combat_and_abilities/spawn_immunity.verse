@@ -112,25 +112,42 @@ spawn_immunity_device<public> := class(creative_device):
     @editable
     DebugLog : logic = false
 
-    var StatesByPlayer : [player]spawn_immunity_state = map{}
+    var StatesByPlayer<private> : [player]spawn_immunity_state = map{}
+    var DeviceSubscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
         for (Spawner : PlayerSpawners):
-            Spawner.SpawnedEvent.Subscribe(OnPlayerSpawned)
+            set DeviceSubscriptions += array{Spawner.SpawnedEvent.Subscribe(OnPlayerSpawned)}
 
         if (FireInput := OptionalFireInputTrigger?):
-            FireInput.PressedEvent.Subscribe(OnFireInputPressed)
+            set DeviceSubscriptions += array{FireInput.PressedEvent.Subscribe(OnFireInputPressed)}
 
         if (GrantTrig := OptionalGrantTrigger?):
-            GrantTrig.TriggeredEvent.Subscribe(OnGrantTriggered)
+            set DeviceSubscriptions += array{GrantTrig.TriggeredEvent.Subscribe(OnGrantTriggered)}
 
-        GetPlayspace().PlayerAddedEvent().Subscribe(OnPlayerAdded)
-        GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        Playspace := GetPlayspace()
+        set DeviceSubscriptions += array{
+            Playspace.PlayerAddedEvent().Subscribe(OnPlayerAdded),
+            Playspace.PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        }
 
-        for (Player : GetPlayspace().GetPlayers()):
+        for (Player : Playspace.GetPlayers()):
             RegisterPlayer(Player)
             if (GrantOnJoin?):
                 GrantImmunity(Player)
+
+    OnEnd<override>() : void =
+        for (Sub : DeviceSubscriptions):
+            Sub.Cancel()
+        set DeviceSubscriptions = array{}
+        for (Player -> State : StatesByPlayer):
+            EndImmunityInternal(Player, State, spawn_immunity_end_reason.Manual)
+            for (Sub : State.Subscriptions):
+                Sub.Cancel()
+            set State.Subscriptions = array{}
+            if (AutoRegisterFireInput?, FireInput := OptionalFireInputTrigger?):
+                FireInput.Unregister(Player)
+        set StatesByPlayer = map{}
 
     # Grants (or refreshes) spawn immunity for `Player`.
     GrantImmunity<public>(Player : player, ?CustomDuration : ?float = false) : void =

@@ -14,7 +14,7 @@ using { /Verse.org/Simulation }
 #   3. Wire your @editable devices in the Details panel.
 # ============================================================================
 
-device_template := class(creative_device):
+device_template<public> := class(creative_device):
 
     @editable
     DebugLog : logic = false

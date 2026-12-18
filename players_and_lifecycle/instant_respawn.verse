@@ -16,7 +16,7 @@ using { /Verse.org/Simulation }
 #      players to respawn) OR set `RespawnPosition` + `RespawnYawDegrees`.
 # ============================================================================
 
-instant_respawn_device := class(creative_device):
+instant_respawn_device<public> := class(creative_device):
 
     @editable
     ElimManager : elimination_manager_device = elimination_manager_device{}
@@ -35,14 +35,21 @@ instant_respawn_device := class(creative_device):
     @editable
     RespawnDelaySeconds : float = 0.1
 
+    @editable
+    DebugLog : logic = false
+
+    var Subscriptions<private> : []cancelable = array{}
+
     OnBegin<override>()<suspends> : void =
-        ElimManager.EliminatedEvent.Subscribe(OnPlayerEliminated)
+        set Subscriptions += array{ElimManager.EliminatedEvent.Subscribe(OnPlayerEliminated)}
 
-    OnPlayerEliminated(Agent : agent) : void =
-        spawn { RespawnPlayer(Agent) }
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
 
-    RespawnPlayer(Agent : agent)<suspends> : void =
-        Sleep(Max(0.05, RespawnDelaySeconds))
+    # Immediately respawns `Agent` at the configured marker or coordinates.
+    RespawnAgentNow<public>(Agent : agent) : void =
         if (Player := player[Agent], Player.IsActive[]):
             if (Marker := OptionalRespawnMarker?, Marker.IsValid[]):
                 T := Marker.GetTransform()
@@ -50,3 +57,12 @@ instant_respawn_device := class(creative_device):
             else:
                 Rot := MakeRotationFromYawPitchRollDegrees(RespawnYawDegrees, 0.0, 0.0)
                 Agent.Respawn(RespawnPosition, Rot)
+            if (DebugLog?):
+                Print("[instant_respawn] Respawned player")
+
+    OnPlayerEliminated<private>(Agent : agent) : void =
+        spawn { RespawnPlayer(Agent) }
+
+    RespawnPlayer<private>(Agent : agent)<suspends> : void =
+        Sleep(Max(0.05, RespawnDelaySeconds))
+        RespawnAgentNow(Agent)

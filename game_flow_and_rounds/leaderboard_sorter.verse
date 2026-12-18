@@ -618,16 +618,25 @@ leaderboard_sorter_device<public> := class(creative_device):
     @editable
     DebugLog : logic = false
 
-    var JoinOrderMap : [player]int = map{}
-    var NextJoinOrder : int = 1
+    var JoinOrderMap<private> : [player]int = map{}
+    var NextJoinOrder<private> : int = 1
+    var Subscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
         Playspace := GetPlayspace()
-        Playspace.PlayerAddedEvent().Subscribe(OnPlayerAdded)
-        Playspace.PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        set Subscriptions += array{
+            Playspace.PlayerAddedEvent().Subscribe(OnPlayerAdded),
+            Playspace.PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        }
 
         for (ExistingPlayer : Playspace.GetPlayers()):
             RegisterJoinOrder(ExistingPlayer)
+
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+        set JoinOrderMap = map{}
 
     OnPlayerAdded(AddedPlayer : player) : void =
         RegisterJoinOrder(AddedPlayer)

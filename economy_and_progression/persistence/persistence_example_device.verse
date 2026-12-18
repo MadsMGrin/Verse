@@ -30,33 +30,41 @@ persistence_example_device<public> := class(creative_device):
 
     StatsService<public> : player_persistence_service = player_persistence_service{}
 
+    var Subscriptions<private> : []cancelable = array{}
+
     OnBegin<override>()<suspends> : void =
-        for (Player : GetPlayspace().GetPlayers()):
+        Playspace := GetPlayspace()
+        for (Player : Playspace.GetPlayers()):
             StatsService.InitializePlayer(Player)
-        GetPlayspace().PlayerAddedEvent().Subscribe(StatsService.InitializePlayer)
+        set Subscriptions += array{Playspace.PlayerAddedEvent().Subscribe(StatsService.InitializePlayer)}
 
         if (Btn := OptionalIncrementButton?):
-            Btn.InteractedWithEvent.Subscribe(OnIncrement)
+            set Subscriptions += array{Btn.InteractedWithEvent.Subscribe(OnIncrement)}
         if (Btn := OptionalDecrementButton?):
-            Btn.InteractedWithEvent.Subscribe(OnDecrement)
+            set Subscriptions += array{Btn.InteractedWithEvent.Subscribe(OnDecrement)}
         if (Btn := OptionalSetButton?):
-            Btn.InteractedWithEvent.Subscribe(OnSet)
+            set Subscriptions += array{Btn.InteractedWithEvent.Subscribe(OnSet)}
         if (Btn := OptionalShowStatsButton?):
-            Btn.InteractedWithEvent.Subscribe(OnShowStats)
+            set Subscriptions += array{Btn.InteractedWithEvent.Subscribe(OnShowStats)}
 
-    OnIncrement(Agent : agent) : void =
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+
+    OnIncrement<private>(Agent : agent) : void =
         NewVal := StatsService.ModifyStat(Agent, player_stat_key.Money, stat_operation.Increment, 25)
         Print("[persistence] Money -> {NewVal}")
 
-    OnDecrement(Agent : agent) : void =
+    OnDecrement<private>(Agent : agent) : void =
         NewVal := StatsService.ModifyStat(Agent, player_stat_key.Money, stat_operation.Decrement, 10)
         Print("[persistence] Money -> {NewVal}")
 
-    OnSet(Agent : agent) : void =
+    OnSet<private>(Agent : agent) : void =
         NewVal := StatsService.ModifyStat(Agent, player_stat_key.Money, stat_operation.Set, 500)
         Print("[persistence] Money -> {NewVal}")
 
-    OnShowStats(Agent : agent) : void =
+    OnShowStats<private>(Agent : agent) : void =
         Money := StatsService.GetStat(Agent, player_stat_key.Money)
         XP := StatsService.GetStat(Agent, player_stat_key.XP)
         Elims := StatsService.GetStat(Agent, player_stat_key.Eliminations)

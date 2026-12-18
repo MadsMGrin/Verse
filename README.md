@@ -15,7 +15,9 @@ Created by **@GrinernCreates** (Discord: `@Grinern` | YouTube & X: `@GrinernCrea
 2. Read the subfolder's `README.md` (or the `UEFN Setup:` block at the top of the file) for required devices, wiring steps, `@editable` options, and copy-paste Verse examples.
 3. In UEFN: **Verse -> Build Verse Code**, drag the generated Creative Device into your island, and assign the `@editable` fields in the Details panel.
 
-> **Scene Graph scripts** (`*_scene_graph.verse`) require **Experimental -> Scene Graph** enabled in your UEFN Project Settings.
+> **Scene Graph scripts** (`*_scene_graph.verse`) require **Experimental -> Scene Graph** enabled in your UEFN Project Settings. If your project does not use Scene Graph, skip those two files when copying the repo.
+>
+> **Verse Persistence cap**: UEFN limits each project to **6** module-scoped persistent `weak_map` variables. Five scripts in `economy_and_progression/` define their own persistent `weak_map` (`area_unlock_gate`, `daily_challenges`, `daily_gift`, `one_time_code_redeemer`, `persistence/`). Copy only the persistent scripts you use — or merge them into one shared persistable record — to preserve your remaining slots.
 
 ---
 

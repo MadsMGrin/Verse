@@ -18,7 +18,7 @@ Pure-Verse HUD widgets with **zero UMG assets required** — drop a file into yo
 
 ## 1. Floating Combat / Reward Text (`floaters.verse`)
 
-Spawns rising, ease-out, fading floating text labels on a player's HUD with zero UMG setup.
+Spawns rising, ease-out, fading floating text labels centered relative to a player's HUD (aspect-ratio independent, zero UMG setup). Automatically prunes inactive players and exposes `RemovePlayerFloaterLayer(Player)` for explicit disconnect cleanup.
 
 ### UEFN Devices
 - **Required**: None
@@ -96,7 +96,7 @@ HideBossHp(Players : []player) : void =
 
 ## 3. Queued Toast Notifications (`toasts.verse`)
 
-Displays sleek, queued top-center notification banners with fade-in/out and a max-visible cap (`ToastMaxVisible = 3`, `ToastHoldSeconds = 3.0`, editable as top-of-file constants) — zero UMG assets required.
+Displays sleek, queued top-center notification banners with fade-in/out and a max-visible cap (`ToastMaxVisible = 3`, `ToastHoldSeconds = 3.0`, editable as top-of-file constants) — zero UMG assets required. Automatically halts queue playback on disconnect and exposes `RemovePlayerToaster(Player)` for explicit cleanup.
 
 ### UEFN Devices
 - **Required**: None

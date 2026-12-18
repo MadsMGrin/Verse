@@ -16,7 +16,7 @@ using { /Verse.org/Simulation }
 #   2. Place this device and assign `ItemDetector`.
 # ============================================================================
 
-item_invisibility_device := class(creative_device):
+item_invisibility_device<public> := class(creative_device):
 
     @editable
     ItemDetector : conditional_button_device = conditional_button_device{}
@@ -27,36 +27,56 @@ item_invisibility_device := class(creative_device):
     @editable
     DebugLog : logic = false
 
-    var HiddenStateByPlayer : [player]logic = map{}
+    var HiddenStateByPlayer<private> : [player]logic = map{}
+    var Subscriptions<private> : []cancelable = array{}
+    var CancelPollEvent<private> : event() = event(){}
 
     OnBegin<override>()<suspends> : void =
-        GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        set Subscriptions += array{
+            GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        }
         spawn { PollHeldItemLoop() }
 
-    PollHeldItemLoop()<suspends> : void =
-        SafeInterval := Max(0.1, CheckIntervalSeconds)
-        loop:
-            Sleep(SafeInterval)
-            for (Player : GetPlayspace().GetPlayers()):
-                if (Player.IsActive[], Character := Player.GetFortCharacter[], Character.IsActive[]):
-                    ShouldHide : logic =
-                        if (ItemDetector.IsHoldingItem[Player]):
-                            true
-                        else:
-                            false
-                    WasHidden : logic = HiddenStateByPlayer[Player] or false
-                    if (ShouldHide <> WasHidden):
-                        if (set HiddenStateByPlayer[Player] = ShouldHide) {}
-                        if (ShouldHide?):
-                            Character.Hide()
-                            if (DebugLog?):
-                                Print("[item_invisibility] Player hidden")
-                        else:
-                            Character.Show()
-                            if (DebugLog?):
-                                Print("[item_invisibility] Player visible")
+    OnEnd<override>() : void =
+        CancelPollEvent.Signal()
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+        for (Player -> IsHidden : HiddenStateByPlayer, IsHidden?):
+            if (Player.IsActive[], Character := Player.GetFortCharacter[], Character.IsActive[]):
+                Character.Show()
+        set HiddenStateByPlayer = map{}
 
-    OnPlayerRemoved(LeavingPlayer : player) : void =
+    # Returns true if `Player` is currently hidden by this device.
+    IsPlayerHidden<public>(Player : player)<transacts> : logic =
+        HiddenStateByPlayer[Player] or false
+
+    PollHeldItemLoop<private>()<suspends> : void =
+        SafeInterval := Max(0.1, CheckIntervalSeconds)
+        race:
+            CancelPollEvent.Await()
+            loop:
+                Sleep(SafeInterval)
+                for (Player : GetPlayspace().GetPlayers()):
+                    if (Player.IsActive[], Character := Player.GetFortCharacter[], Character.IsActive[]):
+                        ShouldHide : logic =
+                            if (ItemDetector.IsHoldingItem[Player]):
+                                true
+                            else:
+                                false
+                        WasHidden : logic = HiddenStateByPlayer[Player] or false
+                        if (ShouldHide <> WasHidden):
+                            if (set HiddenStateByPlayer[Player] = ShouldHide) {}
+                            if (ShouldHide?):
+                                Character.Hide()
+                                if (DebugLog?):
+                                    Print("[item_invisibility] Player hidden")
+                            else:
+                                Character.Show()
+                                if (DebugLog?):
+                                    Print("[item_invisibility] Player visible")
+
+    OnPlayerRemoved<private>(LeavingPlayer : player) : void =
         var Updated : [player]logic = map{}
         for (Key -> Val : HiddenStateByPlayer, Key <> LeavingPlayer):
             if (set Updated[Key] = Val) {}

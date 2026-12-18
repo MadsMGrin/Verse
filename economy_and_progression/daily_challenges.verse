@@ -6,7 +6,8 @@ using { /Verse.org/Simulation }
 # PERSISTENT DAILY CHALLENGES (UTC ROTATION)
 # ============================================================================
 # Deterministic daily quest rotation (every player gets the same challenges on
-# a given UTC day) backed by Verse Persistence. Supports cumulative ("total")
+# a given UTC day, using a seeded Fisher-Yates shuffle that works cleanly for
+# any pool size) backed by Verse Persistence. Supports cumulative ("total")
 # and single-run high-score ("best") challenge types.
 #
 # UEFN Setup:
@@ -14,6 +15,7 @@ using { /Verse.org/Simulation }
 #   2. Optional: wire `OptionalTestProgressButton` and `OptionalShowStatusButton` to test.
 #   3. From your gameplay code, call:
 #        Earned := DailyChallengesDevice.RecordChallengeProgress(Player, "elims", 1)
+#      or subscribe to `OnChallengeCompleted`.
 # ============================================================================
 
 daily_challenge_def<public> := struct:
@@ -22,6 +24,51 @@ daily_challenge_def<public> := struct:
     Target<public> : int
     RewardTickets<public> : int
     Label<public> : string
+
+daily_challenge_completed_info<public> := struct:
+    Player<public> : player
+    Challenge<public> : daily_challenge_def
+    TicketsAwarded<public> : int
+
+daily_challenge_signal_entry<internal> := class:
+    Id<public> : int
+    Callback<public> : type {_(:daily_challenge_completed_info) : void}
+
+daily_challenge_signal_handle<internal> := class(cancelable):
+    Owner<public> : daily_challenge_signal
+    TokenId<public> : int
+    var Active<private> : logic = true
+
+    Cancel<override>()<transacts> : void =
+        if (Active?):
+            set Active = false
+            Owner.RemoveEntry(TokenId)
+
+daily_challenge_signal<public> := class:
+    var NextId<private> : int = 1
+    var Entries<private> : []daily_challenge_signal_entry = array{}
+
+    Subscribe<public>(Callback : type {_(:daily_challenge_completed_info) : void})<transacts> : cancelable =
+        Token := NextId
+        set NextId += 1
+        Entry := daily_challenge_signal_entry{Id := Token, Callback := Callback}
+        set Entries += array{Entry}
+        daily_challenge_signal_handle{Owner := Self, TokenId := Token}
+
+    Emit<internal>(Payload : daily_challenge_completed_info) : void =
+        Snapshot := Entries
+        for (Entry : Snapshot):
+            Entry.Callback(Payload)
+
+    RemoveEntry<internal>(TokenId : int)<transacts> : void =
+        var Remaining : []daily_challenge_signal_entry = array{}
+        for (Entry : Entries):
+            if (Entry.Id <> TokenId):
+                set Remaining += array{Entry}
+        set Entries = Remaining
+
+    Clear<internal>()<transacts> : void =
+        set Entries = array{}
 
 daily_challenge_save := class<final><persistable>:
     SavedUtcDay : int = -1
@@ -50,6 +97,9 @@ daily_challenges_device<public> := class(creative_device):
     @editable
     DebugLog : logic = false
 
+    # Fired whenever a player completes a daily challenge for the first time that day.
+    OnChallengeCompleted<public> : daily_challenge_signal = daily_challenge_signal{}
+
     ChallengePool : []daily_challenge_def = array:
         daily_challenge_def{ActivityId := "match", Kind := "total", Target := 3, RewardTickets := 15, Label := "Play 3 matches"}
         daily_challenge_def{ActivityId := "match", Kind := "best", Target := 500, RewardTickets := 20, Label := "Score 500 in one match"}
@@ -57,13 +107,21 @@ daily_challenges_device<public> := class(creative_device):
         daily_challenge_def{ActivityId := "coins", Kind := "total", Target := 250, RewardTickets := 15, Label := "Collect 250 coins"}
         daily_challenge_def{ActivityId := "coins", Kind := "best", Target := 100, RewardTickets := 20, Label := "Collect 100 coins in one run"}
 
+    var Subscriptions<private> : []cancelable = array{}
+
     OnBegin<override>()<suspends> : void =
         if (Btn := OptionalTestProgressButton?):
-            Btn.InteractedWithEvent.Subscribe(OnTestProgress)
+            set Subscriptions += array{Btn.InteractedWithEvent.Subscribe(OnTestProgress)}
         if (Btn := OptionalShowStatusButton?):
-            Btn.InteractedWithEvent.Subscribe(OnShowStatus)
+            set Subscriptions += array{Btn.InteractedWithEvent.Subscribe(OnShowStatus)}
 
-    OnTestProgress(Agent : agent) : void =
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+        OnChallengeCompleted.Clear()
+
+    OnTestProgress<private>(Agent : agent) : void =
         if (Player := player[Agent]):
             Earned := RecordChallengeProgress(Player, "match", 1)
             if (DebugLog?):
@@ -72,33 +130,40 @@ daily_challenges_device<public> := class(creative_device):
                 else:
                     Print("[daily_challenges] Recorded +1 match progress")
 
-    OnShowStatus(Agent : agent) : void =
+    OnShowStatus<private>(Agent : agent) : void =
         if (Player := player[Agent]):
             Print(FormatDailyStatus(Player))
 
-    CurrentUtcDay()<reads> : int =
+    CurrentUtcDay<private>()<reads> : int =
         Floor[GetSecondsSinceEpoch() / 86400.0] or 0
 
     GetTodaysChallenges<public>(Day : int)<transacts> : []daily_challenge_def =
+        PoolSize := ChallengePool.Length
+        if (PoolSize <= 0):
+            return array{}
+
+        TargetCount := Min(PoolSize, Max(1, DailyChallengeCount))
+        var Indices : []int = array{}
+        for (Idx := 0..PoolSize - 1):
+            set Indices += array{Idx}
+
+        DayMod := Mod[Abs(Day), 2147483647] or 1
+        var Seed : int = Mod[DayMod * 48271 + 12345, 2147483647] or 1
         var Out : []daily_challenge_def = array{}
-        var UsedIndices : []int = array{}
-        var Step : int = 0
-        TargetCount := Max(1, DailyChallengeCount)
-        loop:
-            if (Out.Length >= TargetCount or Out.Length >= ChallengePool.Length or Step > 64):
-                break
-            Raw := Day * 7 + Step * 13
-            Idx := Mod[Abs(Raw), ChallengePool.Length] or 0
-            var AlreadyUsed : logic = false
-            for (U : UsedIndices, U = Idx):
-                set AlreadyUsed = true
-            if (not AlreadyUsed?, Def := ChallengePool[Idx]):
-                set Out += array{Def}
-                set UsedIndices += array{Idx}
-            set Step += 1
+        for (Slot := 0..TargetCount - 1):
+            set Seed = Mod[Seed * 48271 + 12345, 2147483647] or 1
+            RemainingCount := PoolSize - Slot
+            PickOffset := Mod[Seed, RemainingCount] or 0
+            SwapIdx := Slot + PickOffset
+
+            if (PickedPoolIdx := Indices[SwapIdx], SlotPoolIdx := Indices[Slot]):
+                if (set Indices[Slot] = PickedPoolIdx) {}
+                if (set Indices[SwapIdx] = SlotPoolIdx) {}
+                if (Def := ChallengePool[PickedPoolIdx]):
+                    set Out += array{Def}
         return Out
 
-    GetSyncedSave(Player : player, Today : int)<transacts> : daily_challenge_save =
+    GetSyncedSave<private>(Player : player, Today : int)<transacts> : daily_challenge_save =
         Existing := DailyChallengeStorage[Player] or daily_challenge_save{}
         if (Existing.SavedUtcDay <> Today):
             Fresh := daily_challenge_save:
@@ -117,6 +182,7 @@ daily_challenges_device<public> := class(creative_device):
         Save := GetSyncedSave(Player, Today)
         var UpdatedMap : [string]int = Save.ProgressMap
         var TicketsEarnedThisCall : int = 0
+        var NewlyCompleted : []daily_challenge_def = array{}
 
         for (Index -> Challenge : GetTodaysChallenges(Today), Challenge.ActivityId = ActivityId):
             ClaimedKey := "c{Index}"
@@ -133,6 +199,7 @@ daily_challenges_device<public> := class(creative_device):
                 if (NewProgress >= Challenge.Target):
                     set UpdatedMap = ConcatenateMaps(UpdatedMap, map{ClaimedKey => 1})
                     set TicketsEarnedThisCall += Challenge.RewardTickets
+                    set NewlyCompleted += array{Challenge}
 
         FinalSave := daily_challenge_save:
             ProgressMap := UpdatedMap
@@ -140,6 +207,14 @@ daily_challenges_device<public> := class(creative_device):
             CopyDailyChallengeSave<constructor>(Save)
 
         if (Player.IsActive[], set DailyChallengeStorage[Player] = FinalSave) {}
+
+        for (Done : NewlyCompleted):
+            OnChallengeCompleted.Emit(daily_challenge_completed_info{
+                Player := Player
+                Challenge := Done
+                TicketsAwarded := Done.RewardTickets
+            })
+
         return TicketsEarnedThisCall
 
     FormatDailyStatus<public>(Player : player) : string =

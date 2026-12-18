@@ -18,7 +18,7 @@ using { /Verse.org/Simulation }
 #      (e.g. 0.5 = heal 50% of damage dealt, 1.0 = heal 100%).
 # ============================================================================
 
-life_steal_device := class(creative_device):
+life_steal_device<public> := class(creative_device):
 
     @editable
     LifeStealClass : class_and_team_selector_device = class_and_team_selector_device{}
@@ -37,54 +37,81 @@ life_steal_device := class(creative_device):
     @editable
     DebugLog : logic = false
 
-    var HasLifeSteal : [player]logic = map{}
-    var SubscribedPlayers : [player]logic = map{}
+    var HasLifeSteal<private> : [player]logic = map{}
+    var PlayerSubscriptions<private> : [player][]cancelable = map{}
+    var DeviceSubscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
-        for (Player : GetPlayspace().GetPlayers()):
+        Playspace := GetPlayspace()
+        for (Player : Playspace.GetPlayers()):
             SubscribePlayerDamage(Player)
 
-        GetPlayspace().PlayerAddedEvent().Subscribe(SubscribePlayerDamage)
-        GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
-        LifeStealClass.ClassSwitchedEvent.Subscribe(OnGrantedLifeSteal)
+        set DeviceSubscriptions += array{
+            Playspace.PlayerAddedEvent().Subscribe(SubscribePlayerDamage),
+            Playspace.PlayerRemovedEvent().Subscribe(OnPlayerRemoved),
+            LifeStealClass.ClassSwitchedEvent.Subscribe(OnGrantedLifeSteal)
+        }
 
         if (Revoke := OptionalRevokeClass?):
-            Revoke.ClassSwitchedEvent.Subscribe(OnRevokedLifeSteal)
+            set DeviceSubscriptions += array{Revoke.ClassSwitchedEvent.Subscribe(OnRevokedLifeSteal)}
 
-    SubscribePlayerDamage(Player : player) : void =
-        if (Already := SubscribedPlayers[Player], Already?):
+    OnEnd<override>() : void =
+        for (Sub : DeviceSubscriptions):
+            Sub.Cancel()
+        set DeviceSubscriptions = array{}
+
+        for (Player -> Subs : PlayerSubscriptions):
+            for (Sub : Subs):
+                Sub.Cancel()
+        set PlayerSubscriptions = map{}
+        set HasLifeSteal = map{}
+
+    # Programmatically grants Life Steal to `Player`.
+    GrantLifeSteal<public>(Player : player) : void =
+        if (set HasLifeSteal[Player] = true) {}
+
+    # Programmatically revokes Life Steal from `Player`.
+    RevokeLifeSteal<public>(Player : player) : void =
+        if (set HasLifeSteal[Player] = false) {}
+
+    # Returns true if `Player` currently has Life Steal active.
+    HasLifeStealActive<public>(Player : player)<transacts> : logic =
+        HasLifeSteal[Player] or false
+
+    SubscribePlayerDamage<private>(Player : player) : void =
+        if (PlayerSubscriptions[Player]):
             return
         if (Character := Player.GetFortCharacter[]):
-            if (set SubscribedPlayers[Player] = true) {}
-            Character.DamagedEvent().Subscribe(OnCharacterDamaged)
+            var Subs : []cancelable = array{Character.DamagedEvent().Subscribe(OnCharacterDamaged)}
             if (IncludeShieldDamage?):
-                Character.DamagedShieldEvent().Subscribe(OnCharacterDamaged)
+                set Subs += array{Character.DamagedShieldEvent().Subscribe(OnCharacterDamaged)}
+            if (set PlayerSubscriptions[Player] = Subs) {}
         else:
             spawn { WaitAndSubscribePlayerDamage(Player) }
 
-    WaitAndSubscribePlayerDamage(Player : player)<suspends> : void =
+    WaitAndSubscribePlayerDamage<private>(Player : player)<suspends> : void =
         for (Attempt := 0..25):
             Sleep(0.2)
             if (not Player.IsActive[]):
                 return
-            if (Already := SubscribedPlayers[Player], Already?):
+            if (PlayerSubscriptions[Player]):
                 return
             if (Character := Player.GetFortCharacter[]):
-                if (set SubscribedPlayers[Player] = true) {}
-                Character.DamagedEvent().Subscribe(OnCharacterDamaged)
+                var Subs : []cancelable = array{Character.DamagedEvent().Subscribe(OnCharacterDamaged)}
                 if (IncludeShieldDamage?):
-                    Character.DamagedShieldEvent().Subscribe(OnCharacterDamaged)
+                    set Subs += array{Character.DamagedShieldEvent().Subscribe(OnCharacterDamaged)}
+                if (set PlayerSubscriptions[Player] = Subs) {}
                 return
 
-    OnGrantedLifeSteal(Agent : agent) : void =
+    OnGrantedLifeSteal<private>(Agent : agent) : void =
         if (Player := player[Agent]):
-            if (set HasLifeSteal[Player] = true) {}
+            GrantLifeSteal(Player)
 
-    OnRevokedLifeSteal(Agent : agent) : void =
+    OnRevokedLifeSteal<private>(Agent : agent) : void =
         if (Player := player[Agent]):
-            if (set HasLifeSteal[Player] = false) {}
+            RevokeLifeSteal(Player)
 
-    OnCharacterDamaged(Result : damage_result) : void =
+    OnCharacterDamaged<private>(Result : damage_result) : void =
         if:
             Result.Amount > 0.0
             Instigator := Result.Instigator?
@@ -104,13 +131,17 @@ life_steal_device := class(creative_device):
                 if (DebugLog?):
                     Print("[life_steal] Healed attacker for {HealAmount}")
 
-    OnPlayerRemoved(LeavingPlayer : player) : void =
+    OnPlayerRemoved<private>(LeavingPlayer : player) : void =
+        if (Subs := PlayerSubscriptions[LeavingPlayer]):
+            for (Sub : Subs):
+                Sub.Cancel()
+
         var UpdatedHas : [player]logic = map{}
         for (Key -> Val : HasLifeSteal, Key <> LeavingPlayer):
             if (set UpdatedHas[Key] = Val) {}
         set HasLifeSteal = UpdatedHas
 
-        var UpdatedSub : [player]logic = map{}
-        for (Key -> Val : SubscribedPlayers, Key <> LeavingPlayer):
+        var UpdatedSub : [player][]cancelable = map{}
+        for (Key -> Val : PlayerSubscriptions, Key <> LeavingPlayer):
             if (set UpdatedSub[Key] = Val) {}
-        set SubscribedPlayers = UpdatedSub
+        set PlayerSubscriptions = UpdatedSub

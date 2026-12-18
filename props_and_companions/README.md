@@ -51,7 +51,8 @@ Players pick up Creative Props, carry them smoothly in front of themselves (hori
 | `Prop` | `creative_prop` | `creative_prop{}` | Creative Prop that gets carried |
 | `PickupButton` | `button_device` | `button_device{}` | Button pressed to pick up the prop |
 | `ItemName` | `string` | `"Crate"` | Display name for logs |
-| `RewardValue` | `int` | `50` | Reward value logged on delivery (hook your own economy/item granter in `OnEnteredDeliveryZone`) |
+| `RewardValue` | `int` | `50` | Reward value emitted via `OnItemDelivered` (for your economy/score script) |
+| `OptionalRewardGranter` | `?item_granter_device` | `false` | Optional Item Granter triggered automatically on delivery |
 
 ---
 
@@ -85,13 +86,14 @@ Spawns Scene Graph entities at pickup stations, carries them smoothly in front o
 | `PickupButton` | `button_device` | `button_device{}` | Button to pick up the entity |
 | `SpawnLocation` | `vector3` | `{Forward := 0.0, Left := 0.0, Up := 100.0}` | LUF world coordinates (`/Verse.org/SpatialMath`) where the entity spawns |
 | `ItemName` | `string` | `"Crate"` | Friendly name |
-| `RewardValue` | `int` | `50` | Reward value logged on delivery (hook your own economy/item granter in `OnEnteredDeliveryZone`) |
+| `RewardValue` | `int` | `50` | Reward value emitted via `OnItemDelivered` (for your economy/score script) |
+| `OptionalRewardGranter` | `?item_granter_device` | `false` | Optional Item Granter triggered automatically on delivery |
 
 ---
 
 ## 3. Pet Follow Prop (`pet_follow_prop.verse`)
 
-Smoothly hovers a Creative Prop beside and behind the player with sine-wave bobbing. Uses a yaw-only unit basis so pitching the camera up/down never pulls the pet into the player, and cleanly releases ownership on disconnect.
+Single-owner Creative Prop follower: smoothly hovers one shared Creative Prop beside and behind its current owner with sine-wave bobbing (for independent per-player pets, use `pet_follow_scene_graph.verse` or place one prop + device per player slot). Uses a yaw-only unit basis so pitching the camera up/down never pulls the pet into the player, and cleanly releases ownership on disconnect.
 
 ### UEFN Devices
 - **Required**: `creative_prop` (`PetProp`), `button_device` (`EquipButton`)
@@ -113,6 +115,7 @@ Smoothly hovers a Creative Prop beside and behind the player with sine-wave bobb
 | `MoveStepSeconds` | `float` | `0.08` | Update step duration for `MoveTo` |
 | `PetYawOffsetDegrees` | `float` | `0.0` | Extra yaw rotation to align mesh forward axis |
 | `AllowStealing` | `logic` | `false` | If `false`, another player cannot steal an equipped pet |
+| `DebugLog` | `logic` | `false` | Prints equip/unequip logs when `true` |
 
 ---
 
@@ -138,12 +141,13 @@ Spawns an independent Scene Graph pet entity **per player** with smooth easing a
 | `PetScale` | `float` | `0.35` | Uniform scale of the pet entity |
 | `EaseSpeed` | `float` | `0.25` | Position smoothing factor (clamped to `0.05..1.0`) |
 | `PetYawOffsetDegrees` | `float` | `0.0` | Extra yaw rotation in degrees |
+| `DebugLog` | `logic` | `false` | Prints spawn/despawn logs when `true` |
 
 ---
 
 ## 5. Prop Follow Player (`prop_follow_player.verse`)
 
-Smoothly moves any Creative Prop toward a spawned player's live world position with an editable XYZ offset and smoothing factor. Cancels any previous follow loop cleanly when a new player spawns or disconnects.
+Single-owner follower: smoothly moves a Creative Prop toward a spawned player's live world position with an editable XYZ offset and smoothing factor, preserving the prop's initial rotation. Cancels any previous follow loop cleanly when a new player spawns or disconnects.
 
 ### UEFN Devices
 - **Required**: `creative_prop` (`PropToFollow`), `player_spawner_device` (`TargetSpawner`)
@@ -161,6 +165,8 @@ Smoothly moves any Creative Prop toward a spawned player's live world position w
 | `OffsetCm` | `vector3` | `(0.0, 0.0, 120.0)` | World XYZ offset from player position (cm) |
 | `SmoothFactor` | `float` | `0.25` | Lerp smoothing factor per step |
 | `StepSeconds` | `float` | `0.08` | Duration of each `MoveTo` step |
+| `AllowReassign` | `logic` | `true` | If `false`, stays locked to the current owner until they leave |
+| `DebugLog` | `logic` | `false` | Prints attach logs when `true` |
 
 ---
 

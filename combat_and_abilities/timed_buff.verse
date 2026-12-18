@@ -12,10 +12,11 @@ using { /Verse.org/Simulation }
 # UEFN Setup:
 #   1. Place one or more Conditional Buttons (or regular costs) in `ActivationButtons`.
 #   2. Place a Timer Device (`BuffTimer`) set to "Applies To: Triggering Player".
-#   3. Optional: assign `OptionalBuffClass`, `OptionalDefaultClass`, `OptionalDamagePowerup`, and `OptionalBuffHud`.
+#   3. Optional: assign `OptionalBuffClass`, `OptionalDefaultClass`,
+#      `OptionalDamagePowerup`, and `OptionalBuffHud`.
 # ============================================================================
 
-timed_buff_device := class(creative_device):
+timed_buff_device<public> := class(creative_device):
 
     @editable
     ActivationButtons : []conditional_button_device = array{}
@@ -35,12 +36,23 @@ timed_buff_device := class(creative_device):
     @editable
     OptionalBuffHud : ?hud_message_device = false
 
+    @editable
+    DebugLog : logic = false
+
+    var Subscriptions<private> : []cancelable = array{}
+
     OnBegin<override>()<suspends> : void =
         for (Button : ActivationButtons):
-            Button.ActivatedEvent.Subscribe(OnBuffActivated)
-        BuffTimer.SuccessEvent.Subscribe(OnBuffExpired)
+            set Subscriptions += array{Button.ActivatedEvent.Subscribe(OnBuffActivated)}
+        set Subscriptions += array{BuffTimer.SuccessEvent.Subscribe(OnBuffExpired)}
 
-    OnBuffActivated(Agent : agent) : void =
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+
+    # Programmatically triggers the timed buff for `Agent`.
+    ActivateBuff<public>(Agent : agent) : void =
         if (BuffClass := OptionalBuffClass?):
             BuffClass.ChangeClass(Agent)
         if (Powerup := OptionalDamagePowerup?):
@@ -48,7 +60,14 @@ timed_buff_device := class(creative_device):
         if (Hud := OptionalBuffHud?):
             Hud.Show(Agent)
         BuffTimer.Start(Agent)
+        if (DebugLog?):
+            Print("[timed_buff] Buff activated")
 
-    OnBuffExpired(MaybeAgent : ?agent) : void =
+    OnBuffActivated<private>(Agent : agent) : void =
+        ActivateBuff(Agent)
+
+    OnBuffExpired<private>(MaybeAgent : ?agent) : void =
         if (Agent := MaybeAgent?, DefaultClass := OptionalDefaultClass?):
             DefaultClass.ChangeClass(Agent)
+            if (DebugLog?):
+                Print("[timed_buff] Buff expired -> reverted to default class")

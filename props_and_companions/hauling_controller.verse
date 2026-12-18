@@ -10,40 +10,91 @@ using { /Verse.org/Simulation }
 # Players pick up Creative Props, carry them smoothly in front of themselves
 # (horizon-locked so looking up/down never pulls the prop into the camera),
 # and deliver them into a Delivery Zone for rewards. Cleanly cancels in-flight
-# movement on delivery, elimination, or disconnect.
+# movement on delivery, elimination, or disconnect without MoveTo/Teleport races.
 #
 # UEFN Setup:
-#   1. For each haulable item, place a Creative Prop + a Button Device nearby.
+#   1. For each haulable item, place a Creative Prop + a Button Device nearby
+#      (and an optional `OptionalRewardGranter`).
 #   2. Place a Mutator Zone Device as your `DeliveryZone`.
 #   3. Place this device, populate `HaulableItems`, and assign `DeliveryZone`.
+#   4. Optional: subscribe to `OnItemDelivered` in Verse to credit `RewardValue`.
 # ============================================================================
 
-haulable_item := class<concrete>:
+haul_delivered_info<public> := struct:
+    Player<public> : player
+    ItemIndex<public> : int
+    ItemName<public> : string
+    RewardValue<public> : int
+
+haul_signal_entry<internal> := class:
+    Id<public> : int
+    Callback<public> : type {_(:haul_delivered_info) : void}
+
+haul_signal_handle<internal> := class(cancelable):
+    Owner<public> : haul_delivered_signal
+    TokenId<public> : int
+    var Active<private> : logic = true
+
+    Cancel<override>()<transacts> : void =
+        if (Active?):
+            set Active = false
+            Owner.RemoveEntry(TokenId)
+
+haul_delivered_signal<public> := class:
+    var NextId<private> : int = 1
+    var Entries<private> : []haul_signal_entry = array{}
+
+    Subscribe<public>(Callback : type {_(:haul_delivered_info) : void})<transacts> : cancelable =
+        Token := NextId
+        set NextId += 1
+        Entry := haul_signal_entry{Id := Token, Callback := Callback}
+        set Entries += array{Entry}
+        haul_signal_handle{Owner := Self, TokenId := Token}
+
+    Emit<internal>(Payload : haul_delivered_info) : void =
+        Snapshot := Entries
+        for (Entry : Snapshot):
+            Entry.Callback(Payload)
+
+    RemoveEntry<internal>(TokenId : int)<transacts> : void =
+        var Remaining : []haul_signal_entry = array{}
+        for (Entry : Entries):
+            if (Entry.Id <> TokenId):
+                set Remaining += array{Entry}
+        set Entries = Remaining
+
+    Clear<internal>()<transacts> : void =
+        set Entries = array{}
+
+haulable_item<public> := class<concrete>:
     @editable
-    Prop : creative_prop = creative_prop{}
+    Prop<public> : creative_prop = creative_prop{}
 
     @editable
-    PickupButton : button_device = button_device{}
+    PickupButton<public> : button_device = button_device{}
 
     @editable
-    ItemName : string = "Crate"
+    ItemName<public> : string = "Crate"
 
     @editable
-    RewardValue : int = 50
+    RewardValue<public> : int = 50
 
-    var HomeTransform : transform = transform{}
-    var Carrier : ?player = false
-    var IsAvailable : logic = true
-    CancelCarryEvent : event() = event(){}
+    @editable
+    OptionalRewardGranter<public> : ?item_granter_device = false
 
-pickup_button_listener := class:
+    var HomeTransform<internal> : transform = transform{}
+    var Carrier<internal> : ?player = false
+    var IsAvailable<internal> : logic = true
+    CancelCarryEvent<internal> : event() = event(){}
+
+pickup_button_listener<internal> := class:
     Controller : hauling_controller
     ItemIndex : int
 
     OnButtonPressed(Agent : agent) : void =
         Controller.TryPickUpItem(Agent, ItemIndex)
 
-hauling_controller := class(creative_device):
+hauling_controller<public> := class(creative_device):
 
     @editable
     HaulableItems : []haulable_item = array{}
@@ -63,19 +114,35 @@ hauling_controller := class(creative_device):
     @editable
     DebugLog : logic = false
 
-    var CarriedIndexByPlayer : [player]int = map{}
+    # Fired whenever a player delivers a carried prop into `DeliveryZone`.
+    OnItemDelivered<public> : haul_delivered_signal = haul_delivered_signal{}
+
+    var CarriedIndexByPlayer<private> : [player]int = map{}
+    var Subscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
         for (Index -> Item : HaulableItems):
             if (Item.Prop.IsValid[]):
                 set Item.HomeTransform = Item.Prop.GetTransform()
             Listener := pickup_button_listener{Controller := Self, ItemIndex := Index}
-            Item.PickupButton.InteractedWithEvent.Subscribe(Listener.OnButtonPressed)
+            set Subscriptions += array{Item.PickupButton.InteractedWithEvent.Subscribe(Listener.OnButtonPressed)}
 
-        DeliveryZone.AgentEntersEvent.Subscribe(OnEnteredDeliveryZone)
-        GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        set Subscriptions += array{
+            DeliveryZone.AgentEntersEvent.Subscribe(OnEnteredDeliveryZone),
+            GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        }
 
-    TryPickUpItem(Agent : agent, ItemIndex : int) : void =
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+        for (Item : HaulableItems):
+            Item.CancelCarryEvent.Signal()
+            set Item.Carrier = false
+        set CarriedIndexByPlayer = map{}
+        OnItemDelivered.Clear()
+
+    TryPickUpItem<public>(Agent : agent, ItemIndex : int) : void =
         if (Player := player[Agent], Item := HaulableItems[ItemIndex]):
             if (not Item.IsAvailable?):
                 return
@@ -90,7 +157,7 @@ hauling_controller := class(creative_device):
                 Print("[hauling_controller] Picked up {Item.ItemName}")
             spawn { CarryLoop(Player, ItemIndex) }
 
-    CarryLoop(Player : player, ItemIndex : int)<suspends> : void =
+    CarryLoop<private>(Player : player, ItemIndex : int)<suspends> : void =
         StepSeconds : float = 0.08
         if (Item := HaulableItems[ItemIndex]):
             race:
@@ -111,32 +178,52 @@ hauling_controller := class(creative_device):
                     else:
                         break
 
-    OnEnteredDeliveryZone(Agent : agent) : void =
+    OnEnteredDeliveryZone<private>(Agent : agent) : void =
         if (Player := player[Agent], ItemIndex := CarriedIndexByPlayer[Player], Item := HaulableItems[ItemIndex]):
             RemoveCarrierEntry(Player)
             set Item.Carrier = false
             Item.CancelCarryEvent.Signal()
 
+            if (Granter := Item.OptionalRewardGranter?):
+                Granter.GrantItem(Player)
+
+            OnItemDelivered.Emit(haul_delivered_info{
+                Player := Player
+                ItemIndex := ItemIndex
+                ItemName := Item.ItemName
+                RewardValue := Item.RewardValue
+            })
+
             if (DebugLog?):
                 Print("[hauling_controller] Delivered {Item.ItemName} (+{Item.RewardValue})")
-            # Hook your own economy / score / item granter call here!
 
             spawn { RespawnItemAtHome(ItemIndex) }
 
-    OnPlayerRemoved(LeavingPlayer : player) : void =
-        if (ItemIndex := CarriedIndexByPlayer[LeavingPlayer]):
-            ReturnItemHome(LeavingPlayer, ItemIndex)
+    # Drops any item currently carried by `Player` and returns it home.
+    DropCarriedItem<public>(Player : player) : void =
+        if (ItemIndex := CarriedIndexByPlayer[Player]):
+            ReturnItemHome(Player, ItemIndex)
 
-    ReturnItemHome(Player : player, ItemIndex : int) : void =
+    OnPlayerRemoved<private>(LeavingPlayer : player) : void =
+        DropCarriedItem(LeavingPlayer)
+
+    ReturnItemHome<private>(Player : player, ItemIndex : int) : void =
         RemoveCarrierEntry(Player)
         if (Item := HaulableItems[ItemIndex]):
             set Item.Carrier = false
             Item.CancelCarryEvent.Signal()
+            spawn { ResetPropHomeDeferred(ItemIndex) }
+
+    # Yields one frame so any in-flight `MoveTo` cancels cleanly before `TeleportTo`.
+    ResetPropHomeDeferred<private>(ItemIndex : int)<suspends> : void =
+        Sleep(0.0)
+        if (Item := HaulableItems[ItemIndex]):
             if (Item.Prop.IsValid[], Item.Prop.TeleportTo[Item.HomeTransform.Translation, Item.HomeTransform.Rotation]) {}
             set Item.IsAvailable = true
             Item.PickupButton.Enable()
 
-    RespawnItemAtHome(ItemIndex : int)<suspends> : void =
+    RespawnItemAtHome<private>(ItemIndex : int)<suspends> : void =
+        Sleep(0.0)
         if (Item := HaulableItems[ItemIndex]):
             if (Item.Prop.IsValid[]):
                 Item.Prop.Hide()
@@ -147,7 +234,7 @@ hauling_controller := class(creative_device):
             set Item.IsAvailable = true
             Item.PickupButton.Enable()
 
-    RemoveCarrierEntry(PlayerToRemove : player) : void =
+    RemoveCarrierEntry<private>(PlayerToRemove : player) : void =
         var Updated : [player]int = map{}
         for (Key -> Val : CarriedIndexByPlayer, Key <> PlayerToRemove):
             if (set Updated[Key] = Val) {}

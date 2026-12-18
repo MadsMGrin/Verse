@@ -52,6 +52,8 @@ Self-contained loot crate system that snaps each crate's optional Beacon waypoin
 
 Combines any subset of optional feedback devices (VFX Spawner, Audio Player, Cinematic Sequence, HUD Message) into one reusable audiovisual cue with `Play(Agent)`, `PlayForAll()`, `Stop(Agent)`, and `StopForAll()`. Supports optional zero-code Signal Remote or Trigger Device wiring with per-player anti-spam cooldown.
 
+> **UEFN Caveat**: `vfx_spawner_device` is world-global (not per-agent), so `Play(Agent)` / `Stop(Agent)` restarts or disables `VfxDevice` for all players while Audio, Sequence, and HUD Message stay scoped to `Agent`.
+
 ### UEFN Devices
 - **Required**: None (assign any combination of feedback devices you need)
 - **Optional**: `vfx_spawner_device`, `audio_player_device`, `cinematic_sequence_device`, `hud_message_device`, `signal_remote_manager_device`, `trigger_device`
@@ -73,6 +75,7 @@ Combines any subset of optional feedback devices (VFX Spawner, Audio Player, Cin
 | `TriggerDevice` | `?trigger_device` | `false` | Optional Trigger Device that fires the cue |
 | `CooldownSeconds` | `float` | `0.0` | Per-player anti-spam cooldown for Remote/Trigger activation |
 | `BroadcastToAll` | `logic` | `false` | Calls `PlayForAll()` instead of `Play(Agent)` when triggered |
+| `DebugLog` | `logic` | `false` | Prints play calls when `true` |
 
 ### Copy-Paste Verse Usage
 ```verse
@@ -152,4 +155,5 @@ Teleports any player entering `EntryZone` to a randomly chosen Teleporter Device
 | --- | --- | --- | --- |
 | `EntryZone` | `mutator_zone_device` | `mutator_zone_device{}` | Zone that triggers teleportation on enter |
 | `Destinations` | `[]teleporter_device` | `array{}` | Pool of destination Teleporter Devices |
-| `AvoidImmediateRepeat` | `logic` | `true` | Avoids sending the same player to the same destination twice in a row |
+| `AvoidImmediateRepeat` | `logic` | `true` | Uniformly avoids sending the same player to the same destination twice in a row |
+| `DebugLog` | `logic` | `false` | Prints teleport destination logs when `true` |

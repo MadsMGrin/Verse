@@ -12,6 +12,7 @@ using { /Verse.org/Simulation }
 #   1. Place a Character Device (enable "Interactable") and assign `GiftNpc`.
 #   2. Optional: assign `OptionalRewardGranter` to grant an item on claim.
 #   3. Tune `BaseCoins`, `BonusCoinsPerStreakDay`, `MaxStreakDays`, `BonusTickets`.
+#   4. Subscribe to `OnGiftClaimed` in your economy script to credit Coins/Tickets.
 # ============================================================================
 
 daily_gift_save := class<final><persistable>:
@@ -31,6 +32,50 @@ daily_gift_result<public> := struct:
     CoinsAwarded<public> : int = 0
     TicketsAwarded<public> : int = 0
     StreakDay<public> : int = 0
+
+daily_gift_claim_info<public> := struct:
+    Player<public> : player
+    Result<public> : daily_gift_result
+
+daily_gift_signal_entry<internal> := class:
+    Id<public> : int
+    Callback<public> : type {_(:daily_gift_claim_info) : void}
+
+daily_gift_signal_handle<internal> := class(cancelable):
+    Owner<public> : daily_gift_signal
+    TokenId<public> : int
+    var Active<private> : logic = true
+
+    Cancel<override>()<transacts> : void =
+        if (Active?):
+            set Active = false
+            Owner.RemoveEntry(TokenId)
+
+daily_gift_signal<public> := class:
+    var NextId<private> : int = 1
+    var Entries<private> : []daily_gift_signal_entry = array{}
+
+    Subscribe<public>(Callback : type {_(:daily_gift_claim_info) : void})<transacts> : cancelable =
+        Token := NextId
+        set NextId += 1
+        Entry := daily_gift_signal_entry{Id := Token, Callback := Callback}
+        set Entries += array{Entry}
+        daily_gift_signal_handle{Owner := Self, TokenId := Token}
+
+    Emit<internal>(Payload : daily_gift_claim_info) : void =
+        Snapshot := Entries
+        for (Entry : Snapshot):
+            Entry.Callback(Payload)
+
+    RemoveEntry<internal>(TokenId : int)<transacts> : void =
+        var Remaining : []daily_gift_signal_entry = array{}
+        for (Entry : Entries):
+            if (Entry.Id <> TokenId):
+                set Remaining += array{Entry}
+        set Entries = Remaining
+
+    Clear<internal>()<transacts> : void =
+        set Entries = array{}
 
 daily_gift_device<public> := class(creative_device):
 
@@ -55,10 +100,21 @@ daily_gift_device<public> := class(creative_device):
     @editable
     DebugLog : logic = false
 
-    OnBegin<override>()<suspends> : void =
-        GiftNpc.InteractedWithEvent.Subscribe(OnNpcInteracted)
+    # Fired whenever a player successfully claims their daily gift.
+    OnGiftClaimed<public> : daily_gift_signal = daily_gift_signal{}
 
-    OnNpcInteracted(Agent : agent) : void =
+    var Subscriptions<private> : []cancelable = array{}
+
+    OnBegin<override>()<suspends> : void =
+        set Subscriptions += array{GiftNpc.InteractedWithEvent.Subscribe(OnNpcInteracted)}
+
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+        OnGiftClaimed.Clear()
+
+    OnNpcInteracted<private>(Agent : agent) : void =
         if (Player := player[Agent]):
             Today := Floor[GetSecondsSinceEpoch() / 86400.0] or 0
             Result := TryClaimDailyGift(Player, Today)
@@ -66,6 +122,7 @@ daily_gift_device<public> := class(creative_device):
                 GiftNpc.PlayEmote()
                 if (Granter := OptionalRewardGranter?):
                     Granter.GrantItem(Player)
+                OnGiftClaimed.Emit(daily_gift_claim_info{Player := Player, Result := Result})
                 if (DebugLog?):
                     Print("[daily_gift] Claimed Day {Result.StreakDay}: +{Result.CoinsAwarded} coins, +{Result.TicketsAwarded} tickets")
             else if (DebugLog?):

@@ -4,6 +4,8 @@ Currency math, passive AFK income, persistent area unlock gates, daily UTC quest
 
 [← Back to Main Catalog](../README.md)
 
+> **Persistence Cap Note**: UEFN limits each project to **6** module-scoped persistent `weak_map` variables. Five systems below (`area_unlock_gate`, `daily_challenges`, `daily_gift`, `one_time_code_redeemer`, `persistence/`) each declare one persistent `weak_map` so they work standalone — copy only the ones you need, or consolidate their fields into a single persistable class.
+
 ---
 
 ## Systems in This Folder

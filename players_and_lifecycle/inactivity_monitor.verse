@@ -134,19 +134,33 @@ inactivity_monitor_device<public> := class(creative_device):
     var ActiveTimeoutSeconds<private> : float = 60.0
     var MonitorEnabled<private> : logic = true
     var TrackedPlayers<private> : [player]inactivity_player_record = map{}
+    var Subscriptions<private> : []cancelable = array{}
+    var CancelPollEvent<private> : event() = event(){}
 
     OnBegin<override>()<suspends> : void =
         set ActiveTimeoutSeconds = Max(1.0, IdleTimeoutSeconds)
         set MonitorEnabled = EnabledAtStart
 
         Playspace := GetPlayspace()
-        Playspace.PlayerAddedEvent().Subscribe(OnPlayerAdded)
-        Playspace.PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        set Subscriptions += array{
+            Playspace.PlayerAddedEvent().Subscribe(OnPlayerAdded),
+            Playspace.PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        }
 
         for (ExistingPlayer : Playspace.GetPlayers()):
             RegisterPlayer(ExistingPlayer)
 
         spawn { PollLoop() }
+
+    OnEnd<override>() : void =
+        CancelPollEvent.Signal()
+        set MonitorEnabled = false
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+        set TrackedPlayers = map{}
+        OnBecameIdle.Clear()
+        OnResumedActive.Clear()
 
     # Enables inactivity monitoring and resets sample timestamps to avoid a large catch-up jump.
     Enable<public>() : void =
@@ -263,10 +277,12 @@ inactivity_monitor_device<public> := class(creative_device):
 
     PollLoop<private>()<suspends> : void =
         SafePoll := Max(0.1, PollIntervalSeconds)
-        loop:
-            Sleep(SafePoll)
-            if (MonitorEnabled?):
-                EvaluatePlayers(SafePoll)
+        race:
+            CancelPollEvent.Await()
+            loop:
+                Sleep(SafePoll)
+                if (MonitorEnabled?):
+                    EvaluatePlayers(SafePoll)
 
     EvaluatePlayers<private>(SafePoll : float) : void =
         Now := GetSimulationElapsedTime()

@@ -11,6 +11,7 @@ using { /Verse.org/Simulation }
 # ============================================================================
 # Displays sleek, queued notification banners at the top-center of a player's
 # screen with fade-in/out and a max-visible cap — zero UMG assets required.
+# Automatically halts queue playback and prunes entries when players disconnect.
 #
 # UEFN Setup:
 #   Call `ShowToast(Player, "Level Up!", "+250 Coins", NamedColors.Gold)` from
@@ -34,7 +35,7 @@ ToastClampOpacity(Value : float)<transacts> : type{_X : float where 0.0 <= _X, _
         return Valid
     return 0.0
 
-toast_card := class:
+toast_card<internal> := class:
     Root : widget
     Background : color_block
     AccentBar : color_block
@@ -49,13 +50,15 @@ toast_card := class:
         BodyText.SetTextOpacity(ToastClampOpacity(Alpha))
         BodyText.SetShadowOpacity(ToastClampOpacity(Alpha * 0.7))
 
-    Fade(FromAlpha : float, ToAlpha : float)<suspends> : void =
+    Fade(Owner : player, FromAlpha : float, ToAlpha : float)<suspends> : void =
         for (Step := 1..ToastFadeSteps):
+            if (not Owner.IsActive[]):
+                return
             Progress := (Step * 1.0) / (ToastFadeSteps * 1.0)
             SetAlpha(FromAlpha + (ToAlpha - FromAlpha) * Progress)
             Sleep(ToastFadeSeconds / (ToastFadeSteps * 1.0))
 
-BuildToastCard(Title : string, Body : string, AccentColor : color) : toast_card =
+BuildToastCard<internal>(Title : string, Body : string, AccentColor : color) : toast_card =
     PanelColor := MakeColorFromSRGB(0.08, 0.09, 0.13)
     Background := color_block{DefaultColor := PanelColor}
     AccentBar := color_block{
@@ -102,18 +105,28 @@ BuildToastCard(Title : string, Body : string, AccentColor : color) : toast_card 
     Card.SetAlpha(0.0)
     return Card
 
-toast_entry := struct:
+toast_entry<internal> := struct:
     Title : string
     Body : string
     AccentColor : color
 
-player_toaster := class:
+player_toaster<internal> := class:
+    Owner : player
+    RootCanvas : canvas
     Column : stack_box
     var Queue : []toast_entry = array{}
     var VisibleCount : int = 0
     var IsPumping : logic = false
+    var IsDisposed : logic = false
+
+    Dispose() : void =
+        set IsDisposed = true
+        set Queue = array{}
+        set IsPumping = false
 
     Enqueue(Entry : toast_entry) : void =
+        if (IsDisposed? or not Owner.IsActive[]):
+            return
         set Queue += array{Entry}
         if (not IsPumping?):
             set IsPumping = true
@@ -121,6 +134,10 @@ player_toaster := class:
 
     PumpQueue()<suspends> : void =
         loop:
+            if (IsDisposed? or not Owner.IsActive[]):
+                set Queue = array{}
+                set IsPumping = false
+                break
             if (Queue.Length = 0):
                 set IsPumping = false
                 break
@@ -131,25 +148,52 @@ player_toaster := class:
             Sleep(0.1)
 
     DisplayCard(Entry : toast_entry)<suspends> : void =
+        if (IsDisposed? or not Owner.IsActive[]):
+            set VisibleCount = Max(0, VisibleCount - 1)
+            return
+
         Card := BuildToastCard(Entry.Title, Entry.Body, Entry.AccentColor)
         Column.AddWidget(stack_box_slot{
             Widget := Card.Root
             HorizontalAlignment := horizontal_alignment.Center
             Padding := margin{Top := ToastGap}
         })
-        Card.Fade(0.0, 1.0)
-        Sleep(ToastHoldSeconds)
-        Card.Fade(1.0, 0.0)
+        Card.Fade(Owner, 0.0, 1.0)
+        if (not IsDisposed?, Owner.IsActive[]):
+            Sleep(ToastHoldSeconds)
+        if (not IsDisposed?, Owner.IsActive[]):
+            Card.Fade(Owner, 1.0, 0.0)
         Column.RemoveWidget(Card.Root)
-        set VisibleCount -= 1
+        set VisibleCount = Max(0, VisibleCount - 1)
 
 var SessionToasters : weak_map(session, [player]player_toaster) = map{}
+
+PruneInactiveToasters<internal>(Existing : [player]player_toaster) : [player]player_toaster =
+    var Active : [player]player_toaster = map{}
+    for (P -> Toaster : Existing):
+        if (P.IsActive[], not Toaster.IsDisposed?):
+            if (set Active[P] = Toaster) {}
+        else:
+            Toaster.Dispose()
+    return Active
+
+# Removes a player's toast HUD and halts any queued notifications.
+RemovePlayerToaster<public>(Player : player) : void =
+    if (ExistingMap := SessionToasters[GetSession()]):
+        if (Toaster := ExistingMap[Player]):
+            Toaster.Dispose()
+            if (PlayerUI := GetPlayerUI[Player]):
+                PlayerUI.RemoveWidget(Toaster.RootCanvas)
+        var Remaining : [player]player_toaster = map{}
+        for (P -> T : ExistingMap, P <> Player, P.IsActive[], not T.IsDisposed?):
+            if (set Remaining[P] = T) {}
+        if (set SessionToasters[GetSession()] = Remaining) {}
 
 ShowToast<public>(Player : player, Title : string, Body : string, AccentColor : color) : void =
     if (not Player.IsActive[]):
         return
     Entry := toast_entry{Title := Title, Body := Body, AccentColor := AccentColor}
-    if (Existing := SessionToasters[GetSession()][Player]):
+    if (Existing := SessionToasters[GetSession()][Player], not Existing.IsDisposed?):
         Existing.Enqueue(Entry)
     else if (PlayerUI := GetPlayerUI[Player]):
         Column := stack_box{Orientation := orientation.Vertical, Slots := array{}}
@@ -163,20 +207,28 @@ ShowToast<public>(Player : player, Title : string, Body : string, AccentColor : 
                     Widget := Column
         PlayerUI.AddWidget(RootCanvas)
 
-        NewToaster := player_toaster{Column := Column}
-        ExistingMap := SessionToasters[GetSession()] or map{}
+        NewToaster := player_toaster{Owner := Player, RootCanvas := RootCanvas, Column := Column}
+        ExistingMap := PruneInactiveToasters(SessionToasters[GetSession()] or map{})
         if (set SessionToasters[GetSession()] = ConcatenateMaps(ExistingMap, map{Player => NewToaster})) {}
         NewToaster.Enqueue(Entry)
 
-toast_example_device := class(creative_device):
+toast_example_device<public> := class(creative_device):
 
     @editable
     OptionalTestButton : ?button_device = false
 
-    OnBegin<override>()<suspends> : void =
-        if (Btn := OptionalTestButton?):
-            Btn.InteractedWithEvent.Subscribe(OnTestPressed)
+    var Subscriptions<private> : []cancelable = array{}
 
-    OnTestPressed(Agent : agent) : void =
+    OnBegin<override>()<suspends> : void =
+        set Subscriptions += array{GetPlayspace().PlayerRemovedEvent().Subscribe(RemovePlayerToaster)}
+        if (Btn := OptionalTestButton?):
+            set Subscriptions += array{Btn.InteractedWithEvent.Subscribe(OnTestPressed)}
+
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+
+    OnTestPressed<private>(Agent : agent) : void =
         if (Player := player[Agent]):
             ShowToast(Player, "Level Up!", "You reached Level 5 (+250 Coins)", NamedColors.Gold)

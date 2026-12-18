@@ -267,7 +267,7 @@ stat_modifier_stack<public> := class:
                 ChangedSourceId := SourceId
             })
 
-stat_modifier_example_device := class(creative_device):
+stat_modifier_example_device<public> := class(creative_device):
 
     @editable
     OptionalVipToggleButton : ?button_device = false
@@ -296,7 +296,8 @@ stat_modifier_example_device := class(creative_device):
     @editable
     DebugLog : logic = false
 
-    var RewardMultiplierStack : stat_modifier_stack = stat_modifier_stack{}
+    var RewardMultiplierStack<public> : stat_modifier_stack = stat_modifier_stack{}
+    var Subscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
         set RewardMultiplierStack = stat_modifier_stack{
@@ -305,15 +306,23 @@ stat_modifier_example_device := class(creative_device):
             StackMode := stat_modifier_mode.Multiplicative
         }
 
-        GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
-        RewardMultiplierStack.MultiplierChangedEvent.Subscribe(OnMultiplierChanged)
+        set Subscriptions += array{
+            GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved),
+            RewardMultiplierStack.MultiplierChangedEvent.Subscribe(OnMultiplierChanged)
+        }
 
         if (Btn := OptionalVipToggleButton?):
-            Btn.InteractedWithEvent.Subscribe(OnVipToggled)
+            set Subscriptions += array{Btn.InteractedWithEvent.Subscribe(OnVipToggled)}
         if (Btn := OptionalTimedBoostButton?):
-            Btn.InteractedWithEvent.Subscribe(OnTimedBoostPressed)
+            set Subscriptions += array{Btn.InteractedWithEvent.Subscribe(OnTimedBoostPressed)}
         if (Btn := OptionalEventBoostButton?):
-            Btn.InteractedWithEvent.Subscribe(OnEventBoostPressed)
+            set Subscriptions += array{Btn.InteractedWithEvent.Subscribe(OnEventBoostPressed)}
+
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+        RewardMultiplierStack.MultiplierChangedEvent.Clear()
 
     OnPlayerRemoved(LeavingPlayer : player) : void =
         RewardMultiplierStack.RemovePlayer(LeavingPlayer)

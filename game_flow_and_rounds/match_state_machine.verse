@@ -1,4 +1,3 @@
-using { /Fortnite.com/Characters }
 using { /Fortnite.com/Devices }
 using { /Verse.org/Simulation }
 
@@ -7,9 +6,10 @@ using { /Verse.org/Simulation }
 # MATCH / ROUND STATE MACHINE
 # ============================================================================
 # Clean 4-phase game loop: WaitingForPlayers -> Warmup -> Playing -> PostRound.
-# Counts only active players, aborts an active round automatically if player
-# count drops below `MinPlayersToStart` (when `AbortIfUnderMinPlayers` is on),
-# and exposes `StateChangedEvent` + `EndRoundEarly()` for other scripts.
+# Counts only active session players (alive or respawning), aborts an active
+# round automatically if player count drops below `MinPlayersToStart` (when
+# `AbortIfUnderMinPlayers` is on), and exposes `StateChangedEvent` +
+# `EndRoundEarly()` for other scripts.
 #
 # UEFN Setup:
 #   1. Place this device in your island and tune phase durations.
@@ -59,60 +59,78 @@ match_state_machine<public> := class(creative_device):
     var CurrentState<public> : match_state = match_state.WaitingForPlayers
     var RoundNumber<public> : int = 0
     StateChangedEvent<public> : event(match_state) = event(match_state){}
-    RoundEndedEarlyEvent : event() = event(){}
+    RoundEndedEarlyEvent<private> : event() = event(){}
+    CancelLoopEvent<private> : event() = event(){}
+
+    var Subscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
-        GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        set Subscriptions += array{
+            GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        }
         spawn { RunMatchLoop() }
 
-    OnPlayerRemoved(LeavingPlayer : player) : void =
+    OnEnd<override>() : void =
+        CancelLoopEvent.Signal()
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+
+    OnPlayerRemoved<private>(LeavingPlayer : player) : void =
         if (AbortIfUnderMinPlayers?, CurrentState = match_state.Playing):
-            if (CountActivePlayers() < Max(1, MinPlayersToStart)):
+            if (CountActivePlayers(?Exclude := option{LeavingPlayer}) < Max(1, MinPlayersToStart)):
                 EndRoundEarly()
 
     EndRoundEarly<public>() : void =
         if (CurrentState = match_state.Playing):
             RoundEndedEarlyEvent.Signal()
 
-    CountActivePlayers()<transacts> : int =
+    CountActivePlayers<public>(?Exclude : ?player = false)<transacts> : int =
         var Count : int = 0
         for (Player : GetPlayspace().GetPlayers()):
-            if (Player.IsActive[], Character := Player.GetFortCharacter[], Character.IsActive[]):
+            IsExcluded : logic =
+                if (Skip := Exclude?, Player = Skip):
+                    true
+                else:
+                    false
+            if (not IsExcluded?, Player.IsActive[]):
                 set Count += 1
         return Count
 
-    RunMatchLoop()<suspends> : void =
+    RunMatchLoop<private>()<suspends> : void =
         SafeMin := Max(1, MinPlayersToStart)
-        loop:
-            TransitionTo(match_state.WaitingForPlayers)
-            OnEnterWaiting()
-            WaitForMinimumPlayers(SafeMin)
+        race:
+            CancelLoopEvent.Await()
+            loop:
+                TransitionTo(match_state.WaitingForPlayers)
+                OnEnterWaiting()
+                WaitForMinimumPlayers(SafeMin)
 
-            TransitionTo(match_state.Warmup)
-            OnEnterWarmup()
-            Sleep(Max(0.5, WarmupSeconds))
+                TransitionTo(match_state.Warmup)
+                OnEnterWarmup()
+                Sleep(Max(0.5, WarmupSeconds))
 
-            if (CountActivePlayers() >= SafeMin):
-                set RoundNumber += 1
-                TransitionTo(match_state.Playing)
-                OnEnterPlaying()
+                if (CountActivePlayers() >= SafeMin):
+                    set RoundNumber += 1
+                    TransitionTo(match_state.Playing)
+                    OnEnterPlaying()
 
-                race:
-                    Sleep(Max(1.0, RoundDurationSeconds))
-                    RoundEndedEarlyEvent.Await()
+                    race:
+                        Sleep(Max(1.0, RoundDurationSeconds))
+                        RoundEndedEarlyEvent.Await()
 
-                TransitionTo(match_state.PostRound)
-                OnEnterPostRound()
-                Sleep(Max(0.5, PostRoundSeconds))
-                TeleportAllActivePlayers(LobbyTeleporter)
+                    TransitionTo(match_state.PostRound)
+                    OnEnterPostRound()
+                    Sleep(Max(0.5, PostRoundSeconds))
+                    TeleportAllActivePlayers(LobbyTeleporter)
 
-    WaitForMinimumPlayers(Required : int)<suspends> : void =
+    WaitForMinimumPlayers<private>(Required : int)<suspends> : void =
         loop:
             if (CountActivePlayers() >= Required):
                 break
             Sleep(1.0)
 
-    TransitionTo(NextState : match_state) : void =
+    TransitionTo<private>(NextState : match_state) : void =
         set CurrentState = NextState
         if (DebugLog?):
             Print("[match_state_machine] -> {MatchStateToString(NextState)} (Round {RoundNumber})")
@@ -127,7 +145,7 @@ match_state_machine<public> := class(creative_device):
 
     OnEnterPostRound() : void = {}
 
-    TeleportAllActivePlayers(MaybeTeleporter : ?teleporter_device) : void =
+    TeleportAllActivePlayers<private>(MaybeTeleporter : ?teleporter_device) : void =
         if (Teleporter := MaybeTeleporter?):
             for (Player : GetPlayspace().GetPlayers()):
                 if (Player.IsActive[]):

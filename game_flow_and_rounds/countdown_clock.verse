@@ -612,6 +612,7 @@ countdown_clock_device<public> := class(creative_device):
     DebugLog : logic = false
 
     var Clock<private> : countdown_clock = countdown_clock{}
+    var Subscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
         set Clock = countdown_clock{
@@ -621,27 +622,39 @@ countdown_clock_device<public> := class(creative_device):
 
         for (Threshold : Thresholds):
             Adapter := countdown_threshold_trigger_adapter{TriggerDevice := Threshold.TriggerDevice}
-            Clock.AddThreshold(Threshold.AtRemainingSeconds, Adapter.OnReached, ?Label := Threshold.Label)
+            set Subscriptions += array{Clock.AddThreshold(Threshold.AtRemainingSeconds, Adapter.OnReached, ?Label := Threshold.Label)}
 
-        Clock.CompletedEvent.Subscribe(OnClockCompleted)
+        set Subscriptions += array{Clock.CompletedEvent.Subscribe(OnClockCompleted)}
 
         if (DebugLog?):
-            Clock.TickEvent.Subscribe(OnDebugTick)
-            Clock.ThresholdReachedEvent.Subscribe(OnDebugThreshold)
+            set Subscriptions += array{
+                Clock.TickEvent.Subscribe(OnDebugTick),
+                Clock.ThresholdReachedEvent.Subscribe(OnDebugThreshold)
+            }
 
         if (StartTrig := OptionalStartTrigger?):
-            StartTrig.TriggeredEvent.Subscribe(OnStartTrigger)
+            set Subscriptions += array{StartTrig.TriggeredEvent.Subscribe(OnStartTrigger)}
         if (PauseTrig := OptionalPauseTrigger?):
-            PauseTrig.TriggeredEvent.Subscribe(OnPauseTrigger)
+            set Subscriptions += array{PauseTrig.TriggeredEvent.Subscribe(OnPauseTrigger)}
         if (ResumeTrig := OptionalResumeTrigger?):
-            ResumeTrig.TriggeredEvent.Subscribe(OnResumeTrigger)
+            set Subscriptions += array{ResumeTrig.TriggeredEvent.Subscribe(OnResumeTrigger)}
         if (ResetTrig := OptionalResetTrigger?):
-            ResetTrig.TriggeredEvent.Subscribe(OnResetTrigger)
+            set Subscriptions += array{ResetTrig.TriggeredEvent.Subscribe(OnResetTrigger)}
         if (CancelTrig := OptionalCancelTrigger?):
-            CancelTrig.TriggeredEvent.Subscribe(OnCancelTrigger)
+            set Subscriptions += array{CancelTrig.TriggeredEvent.Subscribe(OnCancelTrigger)}
 
         if (AutoStartOnBegin?):
             Clock.Start()
+
+    OnEnd<override>() : void =
+        Clock.Cancel()
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+        Clock.ClearThresholds()
+        Clock.TickEvent.Clear()
+        Clock.ThresholdReachedEvent.Clear()
+        Clock.CompletedEvent.Clear()
 
     GetClock<public>()<transacts> : countdown_clock =
         Clock

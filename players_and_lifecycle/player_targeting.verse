@@ -45,16 +45,23 @@ FindClosestCharacter<public>(
 
     BestChar?
 
-player_targeting_example_device := class(creative_device):
+player_targeting_example_device<public> := class(creative_device):
 
     @editable
     OptionalTestButton : ?button_device = false
 
+    var Subscriptions<private> : []cancelable = array{}
+
     OnBegin<override>()<suspends> : void =
         if (Btn := OptionalTestButton?):
-            Btn.InteractedWithEvent.Subscribe(OnTestPressed)
+            set Subscriptions += array{Btn.InteractedWithEvent.Subscribe(OnTestPressed)}
 
-    OnTestPressed(Agent : agent) : void =
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+
+    OnTestPressed<private>(Agent : agent) : void =
         if (SelfChar := Agent.GetFortCharacter[]):
             Origin := SelfChar.GetTransform().Translation
             if (Nearest := FindClosestCharacter[GetPlayspace().GetPlayers(), Origin, ?Exclude := option{SelfChar}]):

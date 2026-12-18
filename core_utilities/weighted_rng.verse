@@ -43,9 +43,9 @@ PickWeightedIndex<public>(Weights : []float)<transacts> : int =
     for (Index -> Weight : Weights, not Found?):
         if (Weight > 0.0):
             set RunningTotal += Weight
-        if (Roll < RunningTotal):
-            set PickedIndex = Index
-            set Found = true
+            if (Roll < RunningTotal):
+                set PickedIndex = Index
+                set Found = true
 
     return PickedIndex
 
@@ -59,6 +59,8 @@ RollWeighted<public>(Table : []weighted_entry)<transacts> : string =
         return Winner.Id
     return ""
 
+# Note: `Table` should be ordered from most common (index 0) to rarest (last index)
+# because `Luck` boosts weights exponentially by `TierIndex`.
 RollWeightedWithLuck<public>(Table : []weighted_entry, Luck : float)<transacts> : string =
     SafeLuck := Max(0.0, Luck)
     var BoostedWeights : []float = array{}
@@ -88,20 +90,27 @@ rng_example_device<public> := class(creative_device):
         weighted_entry{Id := "Epic", Weight := 8.0}
         weighted_entry{Id := "Mythic", Weight := 2.0}
 
-    var MissesByPlayer : [player]int = map{}
+    var MissesByPlayer<private> : [player]int = map{}
+    var Subscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
-        GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        set Subscriptions += array{GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)}
         if (Btn := OptionalTestButton?):
-            Btn.InteractedWithEvent.Subscribe(OnTestButtonPressed)
+            set Subscriptions += array{Btn.InteractedWithEvent.Subscribe(OnTestButtonPressed)}
 
-    OnPlayerRemoved(LeavingPlayer : player) : void =
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+        set MissesByPlayer = map{}
+
+    OnPlayerRemoved<private>(LeavingPlayer : player) : void =
         var Updated : [player]int = map{}
         for (Key -> Val : MissesByPlayer, Key <> LeavingPlayer):
             if (set Updated[Key] = Val) {}
         set MissesByPlayer = Updated
 
-    OnTestButtonPressed(Agent : agent) : void =
+    OnTestButtonPressed<private>(Agent : agent) : void =
         if (Player := player[Agent]):
             Result := RollWithPity(Player)
             Print("[weighted_rng] Rolled: {Result}")

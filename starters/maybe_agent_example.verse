@@ -15,7 +15,7 @@ using { /Verse.org/Simulation }
 #   2. Place this device and wire both references below.
 # ============================================================================
 
-maybe_agent_example_device := class(creative_device):
+maybe_agent_example_device<public> := class(creative_device):
 
     @editable
     ElimManager : elimination_manager_device = elimination_manager_device{}
@@ -23,9 +23,16 @@ maybe_agent_example_device := class(creative_device):
     @editable
     ItemGranter : item_granter_device = item_granter_device{}
 
-    OnBegin<override>()<suspends> : void =
-        ElimManager.EliminationEvent.Subscribe(OnElimination)
+    var Subscriptions<private> : []cancelable = array{}
 
-    OnElimination(MaybeAgent : ?agent) : void =
+    OnBegin<override>()<suspends> : void =
+        set Subscriptions += array{ElimManager.EliminationEvent.Subscribe(OnElimination)}
+
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+
+    OnElimination<private>(MaybeAgent : ?agent) : void =
         if (Agent := MaybeAgent?):
             ItemGranter.CycleToNextItem(Agent)

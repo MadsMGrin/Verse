@@ -396,12 +396,20 @@ progress_bar_hud_device<public> := class(creative_device):
 
     var HudController<private> : ?progress_bar_hud = false
     var DemoStepByPlayer<private> : [player]int = map{}
+    var Subscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
         EnsureController()
-        GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        set Subscriptions += array{GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)}
         if (Btn := OptionalDemoButton?):
-            Btn.InteractedWithEvent.Subscribe(OnDemoButtonPressed)
+            set Subscriptions += array{Btn.InteractedWithEvent.Subscribe(OnDemoButtonPressed)}
+
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+        ClearAll()
+        set DemoStepByPlayer = map{}
 
     # 3-line API: updates (or creates once) the player's HUD progress bar.
     SetProgress<public>(Player : player, Current : float, MaxValue : float, Label : string) : void =

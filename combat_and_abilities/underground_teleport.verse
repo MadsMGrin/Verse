@@ -13,6 +13,8 @@ using { /Verse.org/Simulation }
 #
 # Multiplayer-safe: uses direct `fort_character.TeleportTo` per player — zero
 # shared teleporter devices and zero leaked follow loops.
+# Note: ensure the underground room has a flat ceiling/floor matching `SurfaceZ`
+# (or your return elevation) so players cannot clip into terrain on return.
 #
 # UEFN Setup:
 #   1. Place a Signal Remote Manager Device and grant its Signal Remote item.
@@ -20,7 +22,7 @@ using { /Verse.org/Simulation }
 #   3. Place this device, assign `RemoteManager`, and tune heights & duration.
 # ============================================================================
 
-underground_teleport_device := class(creative_device):
+underground_teleport_device<public> := class(creative_device):
 
     @editable
     RemoteManager : signal_remote_manager_device = signal_remote_manager_device{}
@@ -47,54 +49,91 @@ underground_teleport_device := class(creative_device):
     @editable
     DebugLog : logic = false
 
-    var IsUnderground : [player]logic = map{}
-    var SavedReturnZ : [player]float = map{}
-    var ReadyAtByPlayer : [player]float = map{}
-    var PhaseGenByPlayer : [player]int = map{}
+    var IsUnderground<private> : [player]logic = map{}
+    var SavedReturnZ<private> : [player]float = map{}
+    var ReadyAtByPlayer<private> : [player]float = map{}
+    var PhaseGenByPlayer<private> : [player]int = map{}
+    var Subscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
-        RemoteManager.PrimarySignalEvent.Subscribe(OnPrimaryPressed)
-        RemoteManager.SecondarySignalEvent.Subscribe(OnSecondaryPressed)
-        GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        set Subscriptions += array{
+            RemoteManager.PrimarySignalEvent.Subscribe(OnPrimaryPressed),
+            RemoteManager.SecondarySignalEvent.Subscribe(OnSecondaryPressed),
+            GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        }
 
-    OnPrimaryPressed(Agent : agent) : void =
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+        set IsUnderground = map{}
+        set SavedReturnZ = map{}
+        set ReadyAtByPlayer = map{}
+        set PhaseGenByPlayer = map{}
+
+    # Returns true if `Player` is currently phased underground.
+    IsPlayerUnderground<public>(Player : player)<transacts> : logic =
+        IsUnderground[Player] or false
+
+    # Immediately returns `Player` to the surface if currently underground (no-op otherwise).
+    ReturnPlayerToSurface<public>(Player : player) : void =
+        if (not IsUnderground[Player]?):
+            return
+        NextGen := (PhaseGenByPlayer[Player] or 0) + 1
+        if (set PhaseGenByPlayer[Player] = NextGen) {}
+        if (set IsUnderground[Player] = false) {}
+        if (Player.IsActive[], Character := Player.GetFortCharacter[], Character.IsActive[]):
+            CurrentTransform := Character.GetTransform()
+            CurrentPos := CurrentTransform.Translation
+            TargetUpZ := SavedReturnZ[Player] or SurfaceZ
+            if (Character.TeleportTo[vector3{X := CurrentPos.X, Y := CurrentPos.Y, Z := TargetUpZ}, CurrentTransform.Rotation]):
+                if (DebugLog?):
+                    Print("[underground_teleport] Returned player to surface")
+
+    # Attempts to phase `Player` underground (respects active state and cooldown).
+    TryTeleportUnderground<public>(Player : player) : logic =
+        if (Active := IsUnderground[Player], Active?):
+            return false
+        Now := GetSimulationElapsedTime()
+        ReadyAt := ReadyAtByPlayer[Player] or 0.0
+        if (Now < ReadyAt):
+            return false
+        if (Character := Player.GetFortCharacter[], Character.IsActive[]):
+            CurrentTransform := Character.GetTransform()
+            CurrentPos := CurrentTransform.Translation
+            TargetDownZ : float =
+                if (UseRelativeOffset?):
+                    CurrentPos.Z - RelativeDropCm
+                else:
+                    UndergroundZ
+            ReturnZ : float =
+                if (UseRelativeOffset?):
+                    CurrentPos.Z
+                else:
+                    SurfaceZ
+
+            if (Character.TeleportTo[vector3{X := CurrentPos.X, Y := CurrentPos.Y, Z := TargetDownZ}, CurrentTransform.Rotation]):
+                if (set IsUnderground[Player] = true) {}
+                if (set SavedReturnZ[Player] = ReturnZ) {}
+                if (set ReadyAtByPlayer[Player] = Now + Max(0.0, CooldownSeconds)) {}
+                NextGen := (PhaseGenByPlayer[Player] or 0) + 1
+                if (set PhaseGenByPlayer[Player] = NextGen) {}
+                if (DebugLog?):
+                    Print("[underground_teleport] Teleported player underground")
+                spawn { AutoReturnAfterDelay(Player, NextGen) }
+                return true
+        return false
+
+    OnPrimaryPressed<private>(Agent : agent) : void =
         if (Player := player[Agent]):
-            if (Active := IsUnderground[Player], Active?):
-                return
-            Now := GetSimulationElapsedTime()
-            ReadyAt := ReadyAtByPlayer[Player] or 0.0
-            if (Now < ReadyAt):
-                return
-            if (Character := Player.GetFortCharacter[], Character.IsActive[]):
-                CurrentTransform := Character.GetTransform()
-                CurrentPos := CurrentTransform.Translation
-                TargetDownZ : float =
-                    if (UseRelativeOffset?):
-                        CurrentPos.Z - RelativeDropCm
-                    else:
-                        UndergroundZ
-                ReturnZ : float =
-                    if (UseRelativeOffset?):
-                        CurrentPos.Z
-                    else:
-                        SurfaceZ
+            TryTeleportUnderground(Player)
 
-                if (Character.TeleportTo[vector3{X := CurrentPos.X, Y := CurrentPos.Y, Z := TargetDownZ}, CurrentTransform.Rotation]):
-                    if (set IsUnderground[Player] = true) {}
-                    if (set SavedReturnZ[Player] = ReturnZ) {}
-                    if (set ReadyAtByPlayer[Player] = Now + Max(0.0, CooldownSeconds)) {}
-                    NextGen := (PhaseGenByPlayer[Player] or 0) + 1
-                    if (set PhaseGenByPlayer[Player] = NextGen) {}
-                    if (DebugLog?):
-                        Print("[underground_teleport] Teleported player underground")
-                    spawn { AutoReturnAfterDelay(Player, NextGen) }
-
-    OnSecondaryPressed(Agent : agent) : void =
+    OnSecondaryPressed<private>(Agent : agent) : void =
         if (Player := player[Agent]):
             if (Active := IsUnderground[Player], Active?):
                 ReturnPlayerToSurface(Player)
 
-    AutoReturnAfterDelay(Player : player, ExpectedGen : int)<suspends> : void =
+    AutoReturnAfterDelay<private>(Player : player, ExpectedGen : int)<suspends> : void =
         var EliminatedEarly : logic = false
         if (Character := Player.GetFortCharacter[]):
             race:
@@ -112,17 +151,7 @@ underground_teleport_device := class(creative_device):
             if (Active := IsUnderground[Player], Active?):
                 ReturnPlayerToSurface(Player)
 
-    ReturnPlayerToSurface(Player : player) : void =
-        if (set IsUnderground[Player] = false) {}
-        if (Player.IsActive[], Character := Player.GetFortCharacter[], Character.IsActive[]):
-            CurrentTransform := Character.GetTransform()
-            CurrentPos := CurrentTransform.Translation
-            TargetUpZ := SavedReturnZ[Player] or SurfaceZ
-            if (Character.TeleportTo[vector3{X := CurrentPos.X, Y := CurrentPos.Y, Z := TargetUpZ}, CurrentTransform.Rotation]):
-                if (DebugLog?):
-                    Print("[underground_teleport] Returned player to surface")
-
-    OnPlayerRemoved(LeavingPlayer : player) : void =
+    OnPlayerRemoved<private>(LeavingPlayer : player) : void =
         var UpdatedUnder : [player]logic = map{}
         for (Key -> Val : IsUnderground, Key <> LeavingPlayer):
             if (set UpdatedUnder[Key] = Val) {}

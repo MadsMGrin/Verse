@@ -178,7 +178,7 @@ Picks a random event from an `@editable` list when triggered, plays its Cinemati
 | `EventName` | `string` | `"Event"` | Friendly name for logs |
 | `Sequence` | `cinematic_sequence_device` | `cinematic_sequence_device{}` | Cinematic Sequence played during the event |
 | `OptionalTimer` | `?timer_device` | `false` | Optional Timer Device started with the event |
-| `DurationSeconds` | `float` | `60.0` | How long the event runs before re-enabling `TriggerButton` |
+| `DurationSeconds` | `float` | `10.0` | How long the event runs before re-enabling `TriggerButton` |
 
 ---
 

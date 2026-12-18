@@ -16,11 +16,56 @@ using { /Verse.org/Simulation }
 #   1. Place a Conditional Button holding the weapon/item that grants freeze
 #      (set "Key Items" to that item; does NOT need to be interactable).
 #   2. Optional: assign `ActivationButtons`, `FreezeClass`, `DefaultClass`,
-#      `FreezeTimer`, and `FreezeHud` if players activate the ability temporarily.
+#      `FreezeTimer` (set "Applies To: Triggering Player"), and `FreezeHud`.
 #   3. Place this device and wire the references below.
 # ============================================================================
 
-freeze_on_hit_device := class(creative_device):
+freeze_event_info<public> := struct:
+    Victim<public> : player
+    Attacker<public> : ?player = false
+    DurationSeconds<public> : float
+
+freeze_signal_entry<internal> := class:
+    Id<public> : int
+    Callback<public> : type {_(:freeze_event_info) : void}
+
+freeze_signal_handle<internal> := class(cancelable):
+    Owner<public> : freeze_signal
+    TokenId<public> : int
+    var Active<private> : logic = true
+
+    Cancel<override>()<transacts> : void =
+        if (Active?):
+            set Active = false
+            Owner.RemoveEntry(TokenId)
+
+freeze_signal<public> := class:
+    var NextId<private> : int = 1
+    var Entries<private> : []freeze_signal_entry = array{}
+
+    Subscribe<public>(Callback : type {_(:freeze_event_info) : void})<transacts> : cancelable =
+        Token := NextId
+        set NextId += 1
+        Entry := freeze_signal_entry{Id := Token, Callback := Callback}
+        set Entries += array{Entry}
+        freeze_signal_handle{Owner := Self, TokenId := Token}
+
+    Emit<internal>(Payload : freeze_event_info) : void =
+        Snapshot := Entries
+        for (Entry : Snapshot):
+            Entry.Callback(Payload)
+
+    RemoveEntry<internal>(TokenId : int)<transacts> : void =
+        var Remaining : []freeze_signal_entry = array{}
+        for (Entry : Entries):
+            if (Entry.Id <> TokenId):
+                set Remaining += array{Entry}
+        set Entries = Remaining
+
+    Clear<internal>()<transacts> : void =
+        set Entries = array{}
+
+freeze_on_hit_device<public> := class(creative_device):
 
     @editable
     FreezeItemDetector : conditional_button_device = conditional_button_device{}
@@ -46,59 +91,116 @@ freeze_on_hit_device := class(creative_device):
     @editable
     DebugLog : logic = false
 
-    # Per-target generation counter prevents overlapping freeze timers from
-    # releasing a player early when hit twice in a row.
-    var FreezeGeneration : [fort_character]int = map{}
-    var SubscribedPlayers : [player]logic = map{}
+    # Fired whenever a player is frozen in stasis.
+    OnPlayerFrozen<public> : freeze_signal = freeze_signal{}
+
+    # Keyed by `player` (not `fort_character`) so disconnect cleanup never misses.
+    var FreezeGeneration<private> : [player]int = map{}
+    var FrozenState<private> : [player]logic = map{}
+    var PlayerSubscriptions<private> : [player][]cancelable = map{}
+    var DeviceSubscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
-        for (Player : GetPlayspace().GetPlayers()):
+        Playspace := GetPlayspace()
+        for (Player : Playspace.GetPlayers()):
             SubscribePlayer(Player)
-        GetPlayspace().PlayerAddedEvent().Subscribe(SubscribePlayer)
-        GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        set DeviceSubscriptions += array{
+            Playspace.PlayerAddedEvent().Subscribe(SubscribePlayer),
+            Playspace.PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        }
 
         for (Button : ActivationButtons):
-            Button.ActivatedEvent.Subscribe(OnFreezeAbilityActivated)
+            set DeviceSubscriptions += array{Button.ActivatedEvent.Subscribe(OnFreezeAbilityActivated)}
 
         if (Timer := FreezeTimer?):
-            Timer.SuccessEvent.Subscribe(OnFreezeAbilityExpired)
+            set DeviceSubscriptions += array{Timer.SuccessEvent.Subscribe(OnFreezeAbilityExpired)}
 
-    SubscribePlayer(Player : player) : void =
-        if (Subscribed := SubscribedPlayers[Player], Subscribed?):
+    OnEnd<override>() : void =
+        for (Sub : DeviceSubscriptions):
+            Sub.Cancel()
+        set DeviceSubscriptions = array{}
+
+        for (Player -> Subs : PlayerSubscriptions):
+            for (Sub : Subs):
+                Sub.Cancel()
+            if (IsFrozen := FrozenState[Player], IsFrozen?, Player.IsActive[], Character := Player.GetFortCharacter[], Character.IsActive[]):
+                Character.ReleaseFromStasis()
+
+        set PlayerSubscriptions = map{}
+        set FreezeGeneration = map{}
+        set FrozenState = map{}
+        OnPlayerFrozen.Clear()
+
+    # Returns true if `Player` is currently frozen by this device.
+    IsPlayerFrozen<public>(Player : player)<transacts> : logic =
+        FrozenState[Player] or false
+
+    # Programmatically freezes `Player` for `Duration` seconds (or default `FreezeDurationSeconds`).
+    FreezePlayer<public>(Player : player, ?Duration : ?float = false, ?Attacker : ?player = false) : void =
+        if (Player.IsActive[], Character := Player.GetFortCharacter[], Character.IsActive[]):
+            SafeDuration := Max(0.1, if (Override := Duration?) then Override else FreezeDurationSeconds)
+            NextGen := (FreezeGeneration[Player] or 0) + 1
+            if (set FreezeGeneration[Player] = NextGen) {}
+            if (set FrozenState[Player] = true) {}
+            OnPlayerFrozen.Emit(freeze_event_info{Victim := Player, Attacker := Attacker, DurationSeconds := SafeDuration})
+            spawn { ApplyFreeze(Player, Character, NextGen, SafeDuration) }
+
+    # Immediately releases `Player` from stasis if currently frozen.
+    UnfreezePlayer<public>(Player : player) : void =
+        NextGen := (FreezeGeneration[Player] or 0) + 1
+        if (set FreezeGeneration[Player] = NextGen) {}
+        if (set FrozenState[Player] = false) {}
+        if (Player.IsActive[], Character := Player.GetFortCharacter[], Character.IsActive[]):
+            Character.ReleaseFromStasis()
+
+    SubscribePlayer<private>(Player : player) : void =
+        if (PlayerSubscriptions[Player]):
             return
         if (Character := Player.GetFortCharacter[]):
-            if (set SubscribedPlayers[Player] = true) {}
-            Character.DamagedEvent().Subscribe(OnCharacterDamaged)
-            Character.DamagedShieldEvent().Subscribe(OnCharacterDamaged)
+            Subs := array{
+                Character.DamagedEvent().Subscribe(OnCharacterDamaged),
+                Character.DamagedShieldEvent().Subscribe(OnCharacterDamaged)
+            }
+            if (set PlayerSubscriptions[Player] = Subs) {}
         else:
             spawn { WaitAndSubscribePlayer(Player) }
 
-    WaitAndSubscribePlayer(Player : player)<suspends> : void =
+    WaitAndSubscribePlayer<private>(Player : player)<suspends> : void =
         for (Attempt := 0..25):
             Sleep(0.2)
             if (not Player.IsActive[]):
                 return
-            if (Subscribed := SubscribedPlayers[Player], Subscribed?):
+            if (PlayerSubscriptions[Player]):
                 return
             if (Character := Player.GetFortCharacter[]):
-                if (set SubscribedPlayers[Player] = true) {}
-                Character.DamagedEvent().Subscribe(OnCharacterDamaged)
-                Character.DamagedShieldEvent().Subscribe(OnCharacterDamaged)
+                Subs := array{
+                    Character.DamagedEvent().Subscribe(OnCharacterDamaged),
+                    Character.DamagedShieldEvent().Subscribe(OnCharacterDamaged)
+                }
+                if (set PlayerSubscriptions[Player] = Subs) {}
                 return
 
-    OnPlayerRemoved(LeavingPlayer : player) : void =
-        if (LeavingChar := LeavingPlayer.GetFortCharacter[]):
-            var UpdatedFreeze : [fort_character]int = map{}
-            for (Key -> Val : FreezeGeneration, Key <> LeavingChar):
-                if (set UpdatedFreeze[Key] = Val) {}
-            set FreezeGeneration = UpdatedFreeze
+    OnPlayerRemoved<private>(LeavingPlayer : player) : void =
+        if (Subs := PlayerSubscriptions[LeavingPlayer]):
+            for (Sub : Subs):
+                Sub.Cancel()
 
-        var Updated : [player]logic = map{}
-        for (Key -> Val : SubscribedPlayers, Key <> LeavingPlayer):
-            if (set Updated[Key] = Val) {}
-        set SubscribedPlayers = Updated
+        var UpdatedSubs : [player][]cancelable = map{}
+        for (Key -> Val : PlayerSubscriptions, Key <> LeavingPlayer):
+            if (set UpdatedSubs[Key] = Val) {}
+        set PlayerSubscriptions = UpdatedSubs
 
-    OnFreezeAbilityActivated(Agent : agent) : void =
+        var UpdatedGen : [player]int = map{}
+        for (Key -> Val : FreezeGeneration, Key <> LeavingPlayer):
+            if (set UpdatedGen[Key] = Val) {}
+        set FreezeGeneration = UpdatedGen
+
+        var UpdatedFrozen : [player]logic = map{}
+        for (Key -> Val : FrozenState, Key <> LeavingPlayer):
+            if (set UpdatedFrozen[Key] = Val) {}
+        set FrozenState = UpdatedFrozen
+
+    OnFreezeAbilityActivated<private>(Agent : agent) : void =
         if (Selector := FreezeClass?):
             Selector.ChangeClass(Agent)
         if (Hud := FreezeHud?):
@@ -106,11 +208,11 @@ freeze_on_hit_device := class(creative_device):
         if (Timer := FreezeTimer?):
             Timer.Start(Agent)
 
-    OnFreezeAbilityExpired(MaybeAgent : ?agent) : void =
+    OnFreezeAbilityExpired<private>(MaybeAgent : ?agent) : void =
         if (Agent := MaybeAgent?, Selector := DefaultClass?):
             Selector.ChangeClass(Agent)
 
-    OnCharacterDamaged(DamageResult : damage_result) : void =
+    OnCharacterDamaged<private>(DamageResult : damage_result) : void =
         if:
             DamageResult.Amount > 0.0
             Instigator := DamageResult.Instigator?
@@ -120,18 +222,19 @@ freeze_on_hit_device := class(creative_device):
             Target.IsActive[]
             TargetAgent := Target.GetAgent[]
             TargetAgent <> AttackerAgent
+            TargetPlayer := player[TargetAgent]
         then:
-            NextGen := (FreezeGeneration[Target] or 0) + 1
-            if (set FreezeGeneration[Target] = NextGen) {}
-            spawn { ApplyFreeze(Target, NextGen) }
+            MaybeAttacker : ?player = if (AP := player[AttackerAgent]) then option{AP} else false
+            FreezePlayer(TargetPlayer, ?Attacker := MaybeAttacker)
 
-    ApplyFreeze(Target : fort_character, ExpectedGen : int)<suspends> : void =
+    ApplyFreeze<private>(Victim : player, Target : fort_character, ExpectedGen : int, Duration : float)<suspends> : void =
         Target.PutInStasis(stasis_args{})
         if (DebugLog?):
-            Print("[freeze_on_hit] Target frozen for {FreezeDurationSeconds}s")
-        Sleep(Max(0.1, FreezeDurationSeconds))
+            Print("[freeze_on_hit] Target frozen for {Duration}s")
+        Sleep(Duration)
 
         # Only release if no newer freeze extended the timer and target is still active.
-        if (CurrentGen := FreezeGeneration[Target], CurrentGen = ExpectedGen):
-            if (Target.IsActive[]):
+        if (CurrentGen := FreezeGeneration[Victim], CurrentGen = ExpectedGen):
+            if (set FrozenState[Victim] = false) {}
+            if (Victim.IsActive[], Target.IsActive[]):
                 Target.ReleaseFromStasis()

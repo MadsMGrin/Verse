@@ -107,7 +107,7 @@ FormatWithCommas<public>(Amount : int)<transacts> : string =
 
     return "{Sign}{Result}"
 
-number_formatter_example := class(creative_device):
+number_formatter_example<public> := class(creative_device):
 
     @editable
     RunExampleOnStart : logic = false

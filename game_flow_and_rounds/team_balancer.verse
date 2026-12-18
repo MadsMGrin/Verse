@@ -74,6 +74,9 @@ team_balancer_assignment_signal<public> := class:
     ListenerCount<public>()<transacts> : int =
         Entries.Length
 
+    Clear<internal>()<transacts> : void =
+        set Entries = array{}
+
 team_balancer_device<public> := class(creative_device):
 
     # One Class and Team Selector Device per team (index 0 = first team, etc.).
@@ -126,19 +129,22 @@ team_balancer_device<public> := class(creative_device):
     var PlayerAssignOrder<private> : [player]int = map{}
     var TeamCounts<private> : []int = array{}
     var NextAssignSequence<private> : int = 1
+    var Subscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
         RebuildTeamCounts()
 
         Playspace := GetPlayspace()
-        Playspace.PlayerAddedEvent().Subscribe(OnPlayerAdded)
-        Playspace.PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        set Subscriptions += array{
+            Playspace.PlayerAddedEvent().Subscribe(OnPlayerAdded),
+            Playspace.PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        }
 
         if (RebalanceTrigger := OptionalRebalanceTrigger?):
-            RebalanceTrigger.TriggeredEvent.Subscribe(OnRebalanceTriggered)
+            set Subscriptions += array{RebalanceTrigger.TriggeredEvent.Subscribe(OnRebalanceTriggered)}
 
         if (ShuffleTrigger := OptionalShuffleAllTrigger?):
-            ShuffleTrigger.TriggeredEvent.Subscribe(OnShuffleAllTriggered)
+            set Subscriptions += array{ShuffleTrigger.TriggeredEvent.Subscribe(OnShuffleAllTriggered)}
 
         if (TeamSelectors.Length = 0):
             if (DebugLog?):
@@ -151,6 +157,15 @@ team_balancer_device<public> := class(creative_device):
             for (ExistingPlayer : OrderedPlayers):
                 if (ExistingPlayer.IsActive[]):
                     AssignPlayerToSmallestTeam(ExistingPlayer)
+
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+        OnPlayerAssigned.Clear()
+        set PlayerTeamIndex = map{}
+        set PlayerAssignOrder = map{}
+        set TeamCounts = array{}
 
     # Assigns an unassigned player to the smallest team and returns the chosen 0-based team index.
     # If the player is already tracked, returns their current team index without moving them.

@@ -24,7 +24,7 @@ using { /Verse.org/Simulation }
 #      for a distinct mid-air boost feel, then tune charges and cooldowns below.
 # ============================================================================
 
-impulse_player_state := class:
+impulse_player_state<internal> := class:
     var Charges : int = 1
     var NextReadyAt : float = 0.0
     var NextRechargeAt : float = 0.0
@@ -115,14 +115,29 @@ input_impulse_ability_device<public> := class(creative_device):
     AirActivatedEvent<public> : event(agent) = event(agent){}
     GroundResetEvent<public> : event(player) = event(player){}
 
-    var StateByPlayer : [player]impulse_player_state = map{}
+    var StateByPlayer<private> : [player]impulse_player_state = map{}
+    var Subscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
-        for (Player : GetPlayspace().GetPlayers()):
+        Playspace := GetPlayspace()
+        for (Player : Playspace.GetPlayers()):
             InitPlayer(Player)
-        GetPlayspace().PlayerAddedEvent().Subscribe(InitPlayer)
-        GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
-        InputTrigger.PressedEvent.Subscribe(OnInputPressed)
+        set Subscriptions += array{
+            Playspace.PlayerAddedEvent().Subscribe(InitPlayer),
+            Playspace.PlayerRemovedEvent().Subscribe(OnPlayerRemoved),
+            InputTrigger.PressedEvent.Subscribe(OnInputPressed)
+        }
+
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+        for (Player -> State : StateByPlayer):
+            set State.Generation += 1
+            set State.WatchingLanding = false
+            if (AutoRegisterPlayers?):
+                InputTrigger.Unregister(Player)
+        set StateByPlayer = map{}
 
     InitPlayer(Player : player) : void =
         if (not StateByPlayer[Player]):

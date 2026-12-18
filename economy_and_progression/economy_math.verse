@@ -52,25 +52,32 @@ SecondsUntilNextUtcDay<public>()<reads> : int =
     NextDay := (Floor[Now / 86400.0] or 0) + 1
     return Max(0, Ceil[(NextDay * 86400.0) - Now] or 0)
 
+# Deterministic Fisher-Yates selection seeded by `Day` (distinct indices for any `PoolSize`).
 PickDailyIndices<public>(Day : int, PoolSize : int, Count : int)<transacts> : []int =
     if (PoolSize <= 0 or Count <= 0):
         return array{}
+
+    TargetCount := Min(PoolSize, Count)
+    var Indices : []int = array{}
+    for (Idx := 0..PoolSize - 1):
+        set Indices += array{Idx}
+
+    DayMod := Mod[Abs(Day), 2147483647] or 1
+    var Seed : int = Mod[DayMod * 48271 + 12345, 2147483647] or 1
     var Chosen : []int = array{}
-    var Step : int = 0
-    loop:
-        if (Chosen.Length >= Count or Chosen.Length >= PoolSize or Step > 64):
-            break
-        Raw := Day * 11 + Step * 17
-        Idx := Mod[Abs(Raw), PoolSize] or 0
-        var AlreadyPicked : logic = false
-        for (Existing : Chosen, Existing = Idx):
-            set AlreadyPicked = true
-        if (not AlreadyPicked?):
-            set Chosen += array{Idx}
-        set Step += 1
+    for (Slot := 0..TargetCount - 1):
+        set Seed = Mod[Seed * 48271 + 12345, 2147483647] or 1
+        RemainingCount := PoolSize - Slot
+        PickOffset := Mod[Seed, RemainingCount] or 0
+        SwapIdx := Slot + PickOffset
+
+        if (PickedIdx := Indices[SwapIdx], SlotIdx := Indices[Slot]):
+            if (set Indices[Slot] = PickedIdx) {}
+            if (set Indices[SwapIdx] = SlotIdx) {}
+            set Chosen += array{PickedIdx}
     return Chosen
 
-econ_example_device := class(creative_device):
+econ_example_device<public> := class(creative_device):
 
     @editable
     RunExampleOnStart : logic = false

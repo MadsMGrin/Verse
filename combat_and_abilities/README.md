@@ -190,7 +190,7 @@ Heals players with the Life Steal class for a configurable fraction of damage de
 
 ## 6. Remote Explosive (`remote_explosive.verse`)
 
-Teleports an Explosive Device in front of the activating player, detonates it, and resets it cleanly. Protected by an active busy lock and per-player cooldown so concurrent remote presses cannot break the reset cycle.
+Teleports an Explosive Device in front of the activating player, detonates it, resets it, and returns it to its original idle transform. Protected by an active busy lock and per-player cooldown so concurrent remote presses cannot break the reset cycle.
 
 ### UEFN Devices
 - **Required**: `signal_remote_manager_device`, `explosive_device`
@@ -286,6 +286,7 @@ Activates a timed class swap and/or Damage Amplifier Powerup when a player activ
 | `OptionalDefaultClass` | `?class_and_team_selector_device` | `false` | Class restored when `BuffTimer` completes |
 | `OptionalDamagePowerup` | `?damage_amplifier_powerup_device` | `false` | Damage Amplifier granted on activation |
 | `OptionalBuffHud` | `?hud_message_device` | `false` | HUD message displayed on activation |
+| `DebugLog` | `logic` | `false` | Prints activation/expiration logs when `true` |
 
 ---
 

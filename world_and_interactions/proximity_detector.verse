@@ -192,19 +192,39 @@ proximity_detector_device<public> := class(creative_device):
     var RuntimeTargetOverride<private> : ?creative_object = false
     var InsidePlayers<private> : [player]logic = map{}
     var ElimBindings<private> : [player]proximity_elim_binding = map{}
+    var Subscriptions<private> : []cancelable = array{}
+    var CancelPollEvent<private> : event() = event(){}
 
     OnBegin<override>()<suspends> : void =
         set ActiveRadiusCm = Max(1.0, RadiusCm)
         set DetectorEnabled = EnabledAtStart
 
         Playspace := GetPlayspace()
-        Playspace.PlayerAddedEvent().Subscribe(OnPlayerAdded)
-        Playspace.PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        set Subscriptions += array{
+            Playspace.PlayerAddedEvent().Subscribe(OnPlayerAdded),
+            Playspace.PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        }
 
         for (ExistingPlayer : Playspace.GetPlayers()):
             RegisterPlayerElimination(ExistingPlayer)
 
         spawn { PollLoop() }
+
+    OnEnd<override>() : void =
+        CancelPollEvent.Signal()
+        set DetectorEnabled = false
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+        for (Player -> Binding : ElimBindings):
+            set Binding.HasLeft = true
+            Binding.CancelElimSub()
+            Binding.LeaveEvent.Signal()
+        set ElimBindings = map{}
+        set InsidePlayers = map{}
+        OnEnteredEvent.Clear()
+        OnExitedEvent.Clear()
+        OnExitedDetailEvent.Clear()
 
     # Enables proximity detection.
     Enable<public>() : void =
@@ -262,10 +282,12 @@ proximity_detector_device<public> := class(creative_device):
 
     PollLoop<private>()<suspends> : void =
         SafePoll := Max(0.03, PollIntervalSeconds)
-        loop:
-            if (DetectorEnabled?):
-                EvaluatePlayers()
-            Sleep(SafePoll)
+        race:
+            CancelPollEvent.Await()
+            loop:
+                if (DetectorEnabled?):
+                    EvaluatePlayers()
+                Sleep(SafePoll)
 
     EvaluatePlayers<private>() : void =
         if (Center := GetAnchorPosition[]):

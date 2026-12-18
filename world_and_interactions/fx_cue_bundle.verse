@@ -9,9 +9,9 @@ using { /Verse.org/Simulation }
 # Cinematic Sequence, HUD Message) into one reusable cue with Play(Agent),
 # PlayForAll(), Stop(Agent), and StopForAll().
 #
-# Replaces single-purpose wrappers (level-up FX, hit confirm, remote sound,
-# remote cinematic, confetti celebration). Optionally wire a Signal Remote or
-# Trigger Device directly with per-player anti-spam cooldown.
+# Note: `vfx_spawner_device` in UEFN is world-global (not per-agent), so
+# `Play(Agent)` / `Stop(Agent)` restarts or disables `VfxDevice` for all
+# players while Audio, Sequence, and HUD Message remain scoped to `Agent`.
 #
 # UEFN Setup:
 #   1. Place this device and assign any combination of VfxDevice, AudioDevice,
@@ -49,24 +49,34 @@ fx_cue_bundle_device<public> := class(creative_device):
     @editable
     BroadcastToAll : logic = false
 
-    var ReadyAtByPlayer : [player]float = map{}
+    @editable
+    DebugLog : logic = false
+
+    var ReadyAtByPlayer<private> : [player]float = map{}
+    var Subscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
         if (Remote := RemoteManager?):
-            Remote.PrimarySignalEvent.Subscribe(OnActivated)
+            set Subscriptions += array{Remote.PrimarySignalEvent.Subscribe(OnActivated)}
             if (ListenSecondarySignal?):
-                Remote.SecondarySignalEvent.Subscribe(OnActivated)
+                set Subscriptions += array{Remote.SecondarySignalEvent.Subscribe(OnActivated)}
         if (Trig := TriggerDevice?):
-            Trig.TriggeredEvent.Subscribe(OnMaybeActivated)
-        GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+            set Subscriptions += array{Trig.TriggeredEvent.Subscribe(OnMaybeActivated)}
+        set Subscriptions += array{GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)}
 
-    OnMaybeActivated(MaybeAgent : ?agent) : void =
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+        set ReadyAtByPlayer = map{}
+
+    OnMaybeActivated<private>(MaybeAgent : ?agent) : void =
         if (Agent := MaybeAgent?):
             OnActivated(Agent)
         else if (BroadcastToAll?):
             PlayForAll()
 
-    OnActivated(Agent : agent) : void =
+    OnActivated<private>(Agent : agent) : void =
         if (Player := player[Agent]):
             Now := GetSimulationElapsedTime()
             ReadyAt := ReadyAtByPlayer[Player] or 0.0
@@ -79,7 +89,7 @@ fx_cue_bundle_device<public> := class(creative_device):
         else:
             Play(Agent)
 
-    # Plays all assigned cue devices for a single agent.
+    # Plays all assigned cue devices for a single agent (note: VfxDevice is global in UEFN).
     Play<public>(Agent : agent) : void =
         if (Vfx := VfxDevice?):
             Vfx.Enable()
@@ -90,6 +100,8 @@ fx_cue_bundle_device<public> := class(creative_device):
             Seq.Play(Agent)
         if (Hud := HudMessageDevice?):
             Hud.Show(Agent)
+        if (DebugLog?):
+            Print("[fx_cue_bundle] Play(Agent)")
 
     # Plays all assigned cue devices globally for all players.
     PlayForAll<public>() : void =
@@ -102,8 +114,10 @@ fx_cue_bundle_device<public> := class(creative_device):
             Seq.Play()
         if (Hud := HudMessageDevice?):
             Hud.Show()
+        if (DebugLog?):
+            Print("[fx_cue_bundle] PlayForAll()")
 
-    # Stops all assigned cue devices for a single agent.
+    # Stops all assigned cue devices for a single agent (note: VfxDevice is global in UEFN).
     Stop<public>(Agent : agent) : void =
         if (Vfx := VfxDevice?):
             Vfx.Disable()
@@ -125,7 +139,7 @@ fx_cue_bundle_device<public> := class(creative_device):
         if (Hud := HudMessageDevice?):
             Hud.Hide()
 
-    OnPlayerRemoved(LeavingPlayer : player) : void =
+    OnPlayerRemoved<private>(LeavingPlayer : player) : void =
         var Updated : [player]float = map{}
         for (Key -> Val : ReadyAtByPlayer, Key <> LeavingPlayer):
             if (set Updated[Key] = Val) {}

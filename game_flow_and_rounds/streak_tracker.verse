@@ -408,6 +408,7 @@ streak_tracker_device<public> := class(creative_device):
 
     var Tracker<private> : streak_tracker = streak_tracker{}
     var ElimBindings<private> : [player]streak_elim_binding = map{}
+    var Subscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
         set Tracker = streak_tracker{
@@ -416,22 +417,40 @@ streak_tracker_device<public> := class(creative_device):
         }
 
         if (DebugLog?):
-            Tracker.StreakChangedEvent.Subscribe(OnDebugStreakChanged)
-            Tracker.MilestoneReachedEvent.Subscribe(OnDebugMilestoneReached)
-            Tracker.StreakResetEvent.Subscribe(OnDebugStreakReset)
+            set Subscriptions += array{
+                Tracker.StreakChangedEvent.Subscribe(OnDebugStreakChanged),
+                Tracker.MilestoneReachedEvent.Subscribe(OnDebugMilestoneReached),
+                Tracker.StreakResetEvent.Subscribe(OnDebugStreakReset)
+            }
 
         if (IncTrig := OptionalIncrementTrigger?):
-            IncTrig.TriggeredEvent.Subscribe(OnIncrementTrigger)
+            set Subscriptions += array{IncTrig.TriggeredEvent.Subscribe(OnIncrementTrigger)}
         if (ResetTrig := OptionalResetTrigger?):
-            ResetTrig.TriggeredEvent.Subscribe(OnResetTrigger)
+            set Subscriptions += array{ResetTrig.TriggeredEvent.Subscribe(OnResetTrigger)}
 
         Playspace := GetPlayspace()
-        Playspace.PlayerAddedEvent().Subscribe(OnPlayerAdded)
-        Playspace.PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        set Subscriptions += array{
+            Playspace.PlayerAddedEvent().Subscribe(OnPlayerAdded),
+            Playspace.PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        }
 
         if (ResetOnElimination? or IncrementOnElimination?):
             for (ExistingPlayer : Playspace.GetPlayers()):
                 RegisterPlayerElimination(ExistingPlayer)
+
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+        for (Player -> Binding : ElimBindings):
+            set Binding.HasLeft = true
+            Binding.CancelElimSub()
+            Binding.LeaveEvent.Signal()
+            Tracker.RemovePlayer(Player)
+        set ElimBindings = map{}
+        Tracker.StreakChangedEvent.Clear()
+        Tracker.MilestoneReachedEvent.Clear()
+        Tracker.StreakResetEvent.Clear()
 
     GetTracker<public>()<transacts> : streak_tracker =
         Tracker

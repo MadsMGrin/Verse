@@ -68,7 +68,7 @@ prop_pose<public> := class<concrete>:
     @editable
     PauseSeconds : float = -1.0
 
-prop_pose_resolved := struct:
+prop_pose_resolved<internal> := struct:
     TargetTransform : transform
     DurationSeconds : float
     PauseSeconds : float
@@ -127,14 +127,15 @@ prop_pose_animator_device<public> := class(creative_device):
     var TargetPoseIndex : int = 0
     var IsMoving : logic = false
     var IsPlaying : logic = false
-    var MoveGeneration : int = 0
-    var HasInitialized : logic = false
+    var MoveGeneration<private> : int = 0
+    var HasInitialized<private> : logic = false
+    var Subscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
         if (Button := OptionalButton?):
-            Button.InteractedWithEvent.Subscribe(OnButtonInteracted)
+            set Subscriptions += array{Button.InteractedWithEvent.Subscribe(OnButtonInteracted)}
         if (Trigger := OptionalTrigger?):
-            Trigger.TriggeredEvent.Subscribe(OnTriggerActivated)
+            set Subscriptions += array{Trigger.TriggeredEvent.Subscribe(OnTriggerActivated)}
 
         if (not TargetProp.IsValid[]):
             if (DebugLog?):
@@ -151,6 +152,12 @@ prop_pose_animator_device<public> := class(creative_device):
 
         if (StartOnBegin?):
             Activate()
+
+    OnEnd<override>() : void =
+        StopPlayback()
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
 
     BuildResolvedPoses() : void =
         BaseTransform := TargetProp.GetTransform()

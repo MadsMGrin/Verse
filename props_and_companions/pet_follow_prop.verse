@@ -5,20 +5,22 @@ using { /Verse.org/Simulation }
 
 # By @GrinernCreates | Discord: @Grinern | YouTube & X: @GrinernCreates
 # ============================================================================
-# FLOATING PET FOLLOWER (CREATIVE PROP)
+# FLOATING PET FOLLOWER (CREATIVE PROP — SINGLE SHARED PROP)
 # ============================================================================
-# Smoothly hovers a Creative Prop beside and behind the player with sine-wave
-# bobbing. Uses a yaw-only unit basis so looking up/down never pulls the pet
-# into the player's camera, and cleanly releases ownership if the owner leaves.
+# Smoothly hovers a single Creative Prop beside and behind its current owner
+# with sine-wave bobbing. Uses a yaw-only unit basis so looking up/down never
+# pulls the pet into the player's camera, and cleanly releases ownership if
+# the owner leaves. (For independent per-player pets, use `pet_follow_scene_graph`
+# or place one prop + device per player slot.)
 #
 # UEFN Setup:
 #   1. Place your pet Creative Prop and a Button Device to equip/unequip it.
 #   2. Place this device and assign `PetProp` and `EquipButton`.
-#   3. Set `AllowStealing` to false if each pet prop should stay bound to its
+#   3. Set `AllowStealing` to false if the pet prop should stay bound to its
 #      current owner until they unequip or leave.
 # ============================================================================
 
-pet_follow_prop := class(creative_device):
+pet_follow_prop<public> := class(creative_device):
 
     @editable
     PetProp : creative_prop = creative_prop{}
@@ -50,31 +52,56 @@ pet_follow_prop := class(creative_device):
     @editable
     AllowStealing : logic = false
 
-    var CurrentOwner : ?player = false
-    var IsFollowing : logic = false
+    @editable
+    DebugLog : logic = false
+
+    var CurrentOwner<private> : ?player = false
+    var IsFollowing<private> : logic = false
+    var Subscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
-        EquipButton.InteractedWithEvent.Subscribe(OnEquipPet)
-        GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        set Subscriptions += array{
+            EquipButton.InteractedWithEvent.Subscribe(OnEquipPet),
+            GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        }
 
-    OnEquipPet(Agent : agent) : void =
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+        set CurrentOwner = false
+        set IsFollowing = false
+
+    # Returns the player currently owning this pet prop, if any.
+    GetCurrentOwner<public>()<transacts> : ?player =
+        CurrentOwner
+
+    # Toggles equipping/unequipping this pet prop for `Player`.
+    ToggleEquip<public>(Player : player) : void =
+        if (Owner := CurrentOwner?):
+            if (Owner = Player):
+                set CurrentOwner = false
+                if (DebugLog?):
+                    Print("[pet_follow_prop] Pet unequipped")
+                return
+            if (not AllowStealing?):
+                return
+        set CurrentOwner = option{Player}
+        if (DebugLog?):
+            Print("[pet_follow_prop] Pet equipped")
+        if (not IsFollowing?):
+            set IsFollowing = true
+            spawn { FollowLoop() }
+
+    OnEquipPet<private>(Agent : agent) : void =
         if (Player := player[Agent]):
-            if (Owner := CurrentOwner?):
-                if (Owner = Player):
-                    set CurrentOwner = false
-                    return
-                if (not AllowStealing?):
-                    return
-            set CurrentOwner = option{Player}
-            if (not IsFollowing?):
-                set IsFollowing = true
-                spawn { FollowLoop() }
+            ToggleEquip(Player)
 
-    OnPlayerRemoved(LeavingPlayer : player) : void =
+    OnPlayerRemoved<private>(LeavingPlayer : player) : void =
         if (Owner := CurrentOwner?, Owner = LeavingPlayer):
             set CurrentOwner = false
 
-    FollowLoop()<suspends> : void =
+    FollowLoop<private>()<suspends> : void =
         var ElapsedTime : float = 0.0
         SafeStep := Max(0.03, MoveStepSeconds)
 

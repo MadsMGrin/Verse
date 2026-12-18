@@ -163,17 +163,34 @@ player_lifecycle_device<public> := class(creative_device):
     PlayerLeftEvent<public> : player_lifecycle_signal = player_lifecycle_signal{}
 
     var TrackedPlayers<private> : [player]player_lifecycle_record = map{}
+    var Subscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
         Playspace := GetPlayspace()
-        Playspace.PlayerAddedEvent().Subscribe(OnPlayerAdded)
-        Playspace.PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        set Subscriptions += array{
+            Playspace.PlayerAddedEvent().Subscribe(OnPlayerAdded),
+            Playspace.PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        }
 
         for (Spawner : PlayerSpawners):
-            Spawner.SpawnedEvent.Subscribe(OnPlayerSpawned)
+            set Subscriptions += array{Spawner.SpawnedEvent.Subscribe(OnPlayerSpawned)}
 
         for (ExistingPlayer : Playspace.GetPlayers()):
             RegisterPlayer(ExistingPlayer)
+
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+        for (Player -> Record : TrackedPlayers):
+            set Record.HasLeft = true
+            Record.CancelAllSubscriptions()
+            Record.LeaveEvent.Signal()
+        set TrackedPlayers = map{}
+        PlayerJoinedEvent.Clear()
+        PlayerEliminatedEvent.Clear()
+        PlayerRespawnedEvent.Clear()
+        PlayerLeftEvent.Clear()
 
     # Subscribes to PlayerJoinedEvent and optionally replays already-active players
     # (prevents OnBegin race conditions between devices).

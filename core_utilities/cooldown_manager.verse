@@ -45,7 +45,7 @@ cooldown_manager<public> := class:
             if (set Updated[Key] = Val) {}
         set ReadyAtByPlayer = Updated
 
-cooldown_example_device := class(creative_device):
+cooldown_example_device<public> := class(creative_device):
 
     @editable
     OptionalAbilityButton : ?button_device = false
@@ -53,18 +53,24 @@ cooldown_example_device := class(creative_device):
     @editable
     AbilityCooldownSeconds : float = 5.0
 
-    var DashCooldown : cooldown_manager = cooldown_manager{}
+    var DashCooldown<private> : cooldown_manager = cooldown_manager{}
+    var Subscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
         set DashCooldown = cooldown_manager{DurationSeconds := AbilityCooldownSeconds}
-        GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)
+        set Subscriptions += array{GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved)}
         if (Btn := OptionalAbilityButton?):
-            Btn.InteractedWithEvent.Subscribe(OnAbilityPressed)
+            set Subscriptions += array{Btn.InteractedWithEvent.Subscribe(OnAbilityPressed)}
 
-    OnPlayerRemoved(LeavingPlayer : player) : void =
+    OnEnd<override>() : void =
+        for (Sub : Subscriptions):
+            Sub.Cancel()
+        set Subscriptions = array{}
+
+    OnPlayerRemoved<private>(LeavingPlayer : player) : void =
         DashCooldown.RemovePlayer(LeavingPlayer)
 
-    OnAbilityPressed(Agent : agent) : void =
+    OnAbilityPressed<private>(Agent : agent) : void =
         if (Player := player[Agent]):
             if (DashCooldown.TryUse[Player]):
                 Print("[cooldown_manager] Activated ({AbilityCooldownSeconds}s cooldown)")
