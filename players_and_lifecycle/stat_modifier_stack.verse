@@ -30,6 +30,9 @@ using { /Verse.org/Verse }
 #      the optional Button Devices to test overlapping permanent + timed buffs.
 # ============================================================================
 
+# Stacking mode for `stat_modifier_stack`:
+#   - Multiplicative: multiplies all active values together (`1.5 * 2.0 = 3.0x`).
+#   - Additive: takes multiplier-form values (e.g. `1.5` = `+50%`) and sums `(Value - 1.0)` onto `BaseMultiplier`.
 stat_modifier_mode<public> := enum:
     Multiplicative
     Additive
@@ -296,16 +299,14 @@ stat_modifier_example_device<public> := class(creative_device):
     @editable
     DebugLog : logic = false
 
-    var RewardMultiplierStack<public> : stat_modifier_stack = stat_modifier_stack{}
+    var RewardMultiplierStack<public> : stat_modifier_stack = stat_modifier_stack{
+        BaseMultiplier := 1.0
+        MinMultiplier := 0.1
+        StackMode := stat_modifier_mode.Multiplicative
+    }
     var Subscriptions<private> : []cancelable = array{}
 
     OnBegin<override>()<suspends> : void =
-        set RewardMultiplierStack = stat_modifier_stack{
-            BaseMultiplier := 1.0
-            MinMultiplier := 0.1
-            StackMode := stat_modifier_mode.Multiplicative
-        }
-
         set Subscriptions += array{
             GetPlayspace().PlayerRemovedEvent().Subscribe(OnPlayerRemoved),
             RewardMultiplierStack.MultiplierChangedEvent.Subscribe(OnMultiplierChanged)
@@ -336,10 +337,12 @@ stat_modifier_example_device<public> := class(creative_device):
         if (Player := player[Agent]):
             if (RewardMultiplierStack.HasModifier[Player, "vip"]):
                 Total := RewardMultiplierStack.RemoveModifier(Player, "vip")
-                Print("[stat_modifier_stack] VIP removed -> Total: {Total}x")
+                if (DebugLog?):
+                    Print("[stat_modifier_stack] VIP removed -> Total: {Total}x")
             else:
                 Total := RewardMultiplierStack.AddModifier(Player, "vip", VipMultiplier)
-                Print("[stat_modifier_stack] VIP added ({VipMultiplier}x) -> Total: {Total}x")
+                if (DebugLog?):
+                    Print("[stat_modifier_stack] VIP added ({VipMultiplier}x) -> Total: {Total}x")
 
     OnTimedBoostPressed(Agent : agent) : void =
         if (Player := player[Agent]):
@@ -349,7 +352,8 @@ stat_modifier_example_device<public> := class(creative_device):
                 TimedBoostMultiplier,
                 ?Duration := option{TimedBoostDurationSeconds}
             )
-            Print("[stat_modifier_stack] Timed boost ({TimedBoostMultiplier}x for {TimedBoostDurationSeconds}s) -> Total: {Total}x")
+            if (DebugLog?):
+                Print("[stat_modifier_stack] Timed boost ({TimedBoostMultiplier}x for {TimedBoostDurationSeconds}s) -> Total: {Total}x")
 
     OnEventBoostPressed(Agent : agent) : void =
         if (Player := player[Agent]):
@@ -359,4 +363,5 @@ stat_modifier_example_device<public> := class(creative_device):
                 EventBoostMultiplier,
                 ?Duration := option{EventBoostDurationSeconds}
             )
-            Print("[stat_modifier_stack] Event boost ({EventBoostMultiplier}x for {EventBoostDurationSeconds}s) -> Total: {Total}x")
+            if (DebugLog?):
+                Print("[stat_modifier_stack] Event boost ({EventBoostMultiplier}x for {EventBoostDurationSeconds}s) -> Total: {Total}x")

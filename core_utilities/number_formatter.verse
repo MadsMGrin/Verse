@@ -43,6 +43,9 @@ FormatShortNumber<public>(Amount : int)<transacts> : string =
     return FormatShortFloat(Amount * 1.0)
 
 FormatShortFloat<public>(Amount : float)<transacts> : string =
+    if (not Amount.IsFinite[]):
+        return "0"
+
     var Scaled : float = Amount
     var Sign : string = ""
     if (Amount < 0.0):
@@ -50,7 +53,9 @@ FormatShortFloat<public>(Amount : float)<transacts> : string =
         set Sign = "-"
 
     if (Scaled < 1000.0):
-        Whole := Floor[Scaled + 0.5] or 0
+        Whole := Floor[Scaled] or 0
+        if (Whole = 0):
+            return "0"
         return "{Sign}{Whole}"
 
     var SuffixIndex : int = 0

@@ -120,17 +120,17 @@ daily_gift_device<public> := class(creative_device):
             Result := TryClaimDailyGift(Player, Today)
             if (Result.Claimed?):
                 GiftNpc.PlayEmote()
-                if (Granter := OptionalRewardGranter?):
-                    Granter.GrantItem(Player)
-                OnGiftClaimed.Emit(daily_gift_claim_info{Player := Player, Result := Result})
                 if (DebugLog?):
                     Print("[daily_gift] Claimed Day {Result.StreakDay}: +{Result.CoinsAwarded} coins, +{Result.TicketsAwarded} tickets")
             else if (DebugLog?):
                 Print("[daily_gift] Already claimed today (Day {Result.StreakDay})")
 
     TryClaimDailyGift<public>(Player : player, Today : int) : daily_gift_result =
+        if (not Player.IsActive[]):
+            return daily_gift_result{Claimed := false}
+
         Save := DailyGiftStorage[Player] or daily_gift_save{}
-        if (Save.LastClaimDay = Today):
+        if (Today <= Save.LastClaimDay):
             return daily_gift_result{Claimed := false, StreakDay := Save.CurrentStreak}
 
         SafeMax := Max(1, MaxStreakDays)
@@ -147,11 +147,20 @@ daily_gift_device<public> := class(creative_device):
             TotalClaims := Save.TotalClaims + 1
             CopyDailyGiftSave<constructor>(Save)
 
-        if (Player.IsActive[], set DailyGiftStorage[Player] = UpdatedSave) {}
+        if (set DailyGiftStorage[Player] = UpdatedSave):
+            Result := daily_gift_result{
+                Claimed := true
+                CoinsAwarded := Coins
+                TicketsAwarded := Max(0, BonusTickets)
+                StreakDay := NewStreak
+            }
+            if (Granter := OptionalRewardGranter?):
+                Granter.GrantItem(Player)
+            OnGiftClaimed.Emit(daily_gift_claim_info{Player := Player, Result := Result})
+            return Result
 
-        return daily_gift_result{
-            Claimed := true
-            CoinsAwarded := Coins
-            TicketsAwarded := Max(0, BonusTickets)
-            StreakDay := NewStreak
-        }
+        return daily_gift_result{Claimed := false, StreakDay := Save.CurrentStreak}
+
+    # Clears persisted daily gift state for `Player` (useful for QA/admin).
+    ResetPlayerGift<public>(Player : player) : void =
+        if (Player.IsActive[], set DailyGiftStorage[Player] = daily_gift_save{}) {}

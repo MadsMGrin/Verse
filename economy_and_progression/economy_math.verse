@@ -22,7 +22,10 @@ using { /Verse.org/Simulation }
 UpgradeCost<public>(BaseCost : float, GrowthRate : float, Level : int)<transacts> : int =
     if (BaseCost <= 0.0 or GrowthRate <= 0.0 or Level < 0):
         return 0
-    Round[BaseCost * Pow(GrowthRate, Level * 1.0)] or 0
+    Raw := BaseCost * Pow(GrowthRate, Level * 1.0)
+    if (not Raw.IsFinite[]):
+        return 1000000000000000000
+    Round[Raw] or 1000000000000000000
 
 BulkUpgradeCost<public>(BaseCost : float, GrowthRate : float, StartLevel : int, Count : int)<transacts> : int =
     if (Count <= 0):
@@ -33,10 +36,13 @@ BulkUpgradeCost<public>(BaseCost : float, GrowthRate : float, StartLevel : int, 
     return Total
 
 ScorePayout<public>(Score : int, BaseReward : float, ParScore : float, MaxRatioCap : float, Curve : float, TotalMultiplier : float)<transacts> : int =
-    if (Score <= 0 or ParScore <= 0.0 or BaseReward <= 0.0 or TotalMultiplier <= 0.0):
+    if (Score <= 0 or ParScore <= 0.0 or BaseReward <= 0.0 or TotalMultiplier <= 0.0 or MaxRatioCap <= 0.0 or Curve <= 0.0):
         return 0
-    Ratio := Min((Score * 1.0) / ParScore, Max(0.0, MaxRatioCap))
-    return Round[BaseReward * Pow(Ratio, Curve) * TotalMultiplier] or 0
+    Ratio := Min((Score * 1.0) / ParScore, MaxRatioCap)
+    Raw := BaseReward * Pow(Ratio, Curve) * TotalMultiplier
+    if (not Raw.IsFinite[]):
+        return 0
+    return Round[Raw] or 0
 
 StackMultipliers<public>(Bonuses : []float)<transacts> : float =
     var Combined : float = 1.0

@@ -309,7 +309,7 @@ SortIntLeaderboard<public>(
     return Entries
 
 # Sorts a `[player]float` score map deterministically.
-# Filters out NaN values automatically. Use `TieEpsilon > 0.0` to treat
+# Filters out NaN and +/-Inf values automatically. Use `TieEpsilon > 0.0` to treat
 # near-equal float scores (e.g. race timers) as ties.
 SortFloatLeaderboard<public>(
     Scores : [player]float,
@@ -323,8 +323,8 @@ SortFloatLeaderboard<public>(
     var Candidates : []leaderboard_float_candidate = array{}
 
     for (Player -> Score : Scores):
-        # NaN fails self-equality; skip NaN scores safely.
-        if (Score = Score):
+        # Skip non-finite (NaN / +Inf / -Inf) scores safely.
+        if (Score.IsFinite[]):
             Include :=
                 if (ActiveOnly?):
                     if (Player.IsActive[]):

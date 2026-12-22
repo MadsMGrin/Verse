@@ -328,21 +328,21 @@ one_time_code_redeemer_device<public> := class(creative_device):
         Normalized := NormalizeCodeId(CodeId)
         if (Normalized.Length = 0):
             return false
-        if (Save := OneTimeCodeStorage[Player]):
+        if (Player.IsActive[], Save := OneTimeCodeStorage[Player]):
             if ((Save.ClaimedCodes[Normalized] or 0) = 1):
                 return true
         return false
 
     # Returns total number of distinct codes `Player` has redeemed.
     GetClaimedCount<public>(Player : player)<transacts> : int =
-        if (Save := OneTimeCodeStorage[Player]):
+        if (Player.IsActive[], Save := OneTimeCodeStorage[Player]):
             return Save.TotalClaims
         return 0
 
     # Returns all normalized code IDs currently persisted as claimed for `Player`.
     GetClaimedCodes<public>(Player : player)<transacts> : []string =
         var Out : []string = array{}
-        if (Save := OneTimeCodeStorage[Player]):
+        if (Player.IsActive[], Save := OneTimeCodeStorage[Player]):
             for (Key -> Val : Save.ClaimedCodes, Val = 1):
                 set Out += array{Key}
         return Out

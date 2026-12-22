@@ -157,7 +157,7 @@ FindNearestEnemy(Caster : fort_character)<decides><transacts> : fort_character =
 
 ## 5. Stat Modifier Stack (`stat_modifier_stack.verse`)
 
-Per-player, source-keyed buff/multiplier stack that prevents overlapping boosts (speed, damage, VIP, limited-time events, potions) from clobbering each other when one refreshes or expires. Supports multiplicative (`1.5x * 2.0x = 3.0x`) or additive (`1.0 + 0.5 + 1.0 = 2.5x`) stacking, race-safe generation-token timed expiry, and `MultiplierChangedEvent`.
+Per-player, source-keyed buff/multiplier stack that prevents overlapping boosts (speed, damage, VIP, limited-time events, potions) from clobbering each other when one refreshes or expires. Supports multiplicative (`1.5x * 2.0x = 3.0x`) or additive (`BaseMultiplier + (Value - 1.0)` per multiplier-form input, e.g. `1.5` + `2.0` -> `1.0 + 0.5 + 1.0 = 2.5x`) stacking, race-safe generation-token timed expiry, and `MultiplierChangedEvent`.
 
 ### UEFN Devices
 - **Required**: None (pure Verse `stat_modifier_stack{}`)

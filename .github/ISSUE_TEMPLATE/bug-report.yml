@@ -11,7 +11,7 @@ body:
     id: script
     attributes:
       label: "Which script is affected?"
-      placeholder: "e.g., Object Manipulation Scripts/pet_follow_scene_graph.verse"
+      placeholder: "e.g., props_and_companions/pet_follow_scene_graph.verse"
     validations:
       required: true
 

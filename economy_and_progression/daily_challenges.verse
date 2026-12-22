@@ -164,19 +164,21 @@ daily_challenges_device<public> := class(creative_device):
         return Out
 
     GetSyncedSave<private>(Player : player, Today : int)<transacts> : daily_challenge_save =
+        if (not Player.IsActive[]):
+            return daily_challenge_save{SavedUtcDay := Today}
         Existing := DailyChallengeStorage[Player] or daily_challenge_save{}
         if (Existing.SavedUtcDay <> Today):
             Fresh := daily_challenge_save:
                 SavedUtcDay := Today
                 ProgressMap := map{}
                 CopyDailyChallengeSave<constructor>(Existing)
-            if (Player.IsActive[], set DailyChallengeStorage[Player] = Fresh) {}
+            if (set DailyChallengeStorage[Player] = Fresh) {}
             return Fresh
         return Existing
 
     # Records progress for ActivityId and returns total newly-earned tickets (never double-counts).
     RecordChallengeProgress<public>(Player : player, ActivityId : string, Amount : int) : int =
-        if (Amount <= 0):
+        if (Amount <= 0 or not Player.IsActive[]):
             return 0
         Today := CurrentUtcDay()
         Save := GetSyncedSave(Player, Today)

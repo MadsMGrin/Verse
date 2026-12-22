@@ -129,7 +129,7 @@ area_unlock_gate_device<public> := class(creative_device):
 
     # Returns true if `Player` has already unlocked `GateId`.
     HasUnlockedGate<public>(Player : player, GateId : string)<transacts> : logic =
-        if (Save := AreaUnlockStorage[Player], (Save.UnlockedGates[GateId] or 0) = 1):
+        if (Player.IsActive[], Save := AreaUnlockStorage[Player], (Save.UnlockedGates[GateId] or 0) = 1):
             return true
         return false
 
