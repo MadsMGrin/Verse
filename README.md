@@ -17,7 +17,7 @@ Created by **@GrinernCreates** (Discord: `@Grinern` | YouTube & X: `@GrinernCrea
 
 > **Scene Graph scripts** (`*_scene_graph.verse`) require **Experimental -> Scene Graph** enabled in your UEFN Project Settings. If your project does not use Scene Graph, skip those two files when copying the repo.
 >
-> **Verse Persistence cap**: UEFN limits each project to **6** module-scoped persistent `weak_map` variables. Five scripts in `economy_and_progression/` define their own persistent `weak_map` (`area_unlock_gate`, `daily_challenges`, `daily_gift`, `one_time_code_redeemer`, `persistence/`). Copy only the persistent scripts you use — or merge them into one shared persistable record — to preserve your remaining slots.
+> **Verse Persistence cap**: UEFN limits each project to **6** module-scoped persistent `weak_map` variables. Six scripts in this repo declare their own persistent `weak_map` (`area_unlock_gate`, `daily_challenges`, `daily_gift`, `one_time_code_redeemer`, `persistence/`, and `systems/obby_parkour/`). Copy only the persistent scripts you use — or merge them into one shared persistable record — to preserve your remaining slots.
 
 ---
 
@@ -27,6 +27,7 @@ Every folder includes its own detailed `README.md` with wiring checklists, `@edi
 
 | Folder | Guide | What's Inside |
 | --- | --- | --- |
+| [`systems/`](systems/README.md) | [Read Guide →](systems/README.md) | Complete copy-paste plug-and-play systems — Crate Pickup v2, Hardpoint/KOTH Capture, Obby/Parkour Speedrun & Mystery Box / Gacha (4 systems) |
 | [`combat_and_abilities/`](combat_and_abilities/README.md) | [Read Guide →](combat_and_abilities/README.md) | Active abilities, dashes, lifesteal, freeze-on-hit, auto-revive, spawn immunity & timed buffs (9 scripts) |
 | [`economy_and_progression/`](economy_and_progression/README.md) | [Read Guide →](economy_and_progression/README.md) | AFK income, persistent area gates, daily quests & gifts, economy math, promo codes & [modular persistence](economy_and_progression/persistence/README.md) (9 files) |
 | [`game_flow_and_rounds/`](game_flow_and_rounds/README.md) | [Read Guide →](game_flow_and_rounds/README.md) | Match state machine, countdown clock, leaderboards, team balancer, streaks & random events (6 scripts) |
@@ -40,6 +41,14 @@ Every folder includes its own detailed `README.md` with wiring checklists, `@edi
 ---
 
 ## Complete Script Catalog
+
+### [`systems/`](systems/README.md) — Complete Plug-and-Play Systems (1-Folder Copy-Paste)
+| Folder / File | What It Does | Devices Needed |
+| --- | --- | --- |
+| [`systems/crate_pickup_v2/crate_pickup_v2.verse`](systems/crate_pickup_v2/crate_pickup_v2.verse) | Global-shared or per-player loot crates with weighted loot pools, key/cost locks, auto-snapped waypoints, FX & respawns | Button, Item Granter *(+ optional Beacon, Prop, Cost Checker, FX)* |
+| [`systems/koth_capture/koth_capture_system.verse`](systems/koth_capture/koth_capture_system.verse) | Rotating Hardpoint & Domination capture director with contested pause, rising Flag Props, team scoring & built-in HUD | 1+ Center Prop or Beacon *(+ optional Flag Prop, Triggers, Audio)* |
+| [`systems/obby_parkour/obby_parkour_system.verse`](systems/obby_parkour/obby_parkour_system.verse) | Anti-skip parkour/obby checkpoint & speedrun system with instant fall/elim respawn, persistent Personal Bests, splits & built-in HUD | Checkpoint Zones/Triggers *(+ optional Fall Zones, Markers, Buttons)* |
+| [`systems/mystery_box/mystery_box_system.verse`](systems/mystery_box/mystery_box_system.verse) | Multi-box Mystery Box / Egg Hatcher with prop shake animation, weighted drops, luck scaling, pity guarantee & rarity reveal HUD | Button, 2+ Item Granters *(+ optional Box Prop, Cost Checker, FX)* |
 
 ### [`combat_and_abilities/`](combat_and_abilities/README.md) — Combat & Player Abilities
 | File | What It Does | Devices Needed |
